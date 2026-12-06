@@ -1056,6 +1056,11 @@ h1 { margin: 0; font-size: clamp(56px, 7vw, 112px); font-weight: 700; letter-spa
   justify-content: center;
   width: 100%;
 }
+.mr-assign-beat {
+  --key-apple: #2f5bea;
+  --key-is: #0f9d7a;
+  --key-red: #d9485f;
+}
 .mr-exec-col {
   display: flex;
   flex-direction: column;
@@ -1106,13 +1111,16 @@ h1 { margin: 0; font-size: clamp(56px, 7vw, 112px); font-weight: 700; letter-spa
   display: flex;
   align-items: center;
   justify-content: center;
-  min-width: 6.5em;
+  min-width: 8.5em;
+  max-width: 14em;
   min-height: 2.8em;
-  padding: 0.7vh 0.8vw;
+  padding: 0.7vh 0.9vw;
   border-radius: 6px;
   font-size: 13px;
   font-weight: 700;
   color: #ffffff;
+  text-align: center;
+  line-height: 1.25;
 }
 .mr-file-1,
 .mr-split-f1,
@@ -1174,29 +1182,31 @@ h1 { margin: 0; font-size: clamp(56px, 7vw, 112px); font-weight: 700; letter-spa
 }
 .mr-assign-slot {
   display: flex;
-  align-items: center;
+  align-items: stretch;
   justify-content: center;
-  width: 5.8em;
-  min-width: 5.8em;
-  height: 2em;
+  width: 7.2em;
+  min-width: 7.2em;
+  min-height: 4.2em;
   box-sizing: border-box;
 }
 .mr-assign-slot .mr-mapped-out {
   width: 100%;
   min-width: 0;
-  height: 100%;
   margin: 0;
-  padding: 0;
+  padding: 0.45vh 0.45vw;
   box-sizing: border-box;
   display: flex;
-  align-items: center;
+  flex-direction: column;
   justify-content: center;
-  border: 1.5px solid transparent;
-  border-radius: 6px;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
+  gap: 0.15vh;
+  border: 1.5px solid var(--accent);
+  border-radius: 8px;
+  background: #e8eefc;
   transition: opacity 260ms ease, transform 260ms ease;
+}
+.mr-assign-slot .mr-mapped-out .kv {
+  font-size: 12px;
+  font-weight: 600;
 }
 .mr-assign-slot .is-slot-pending {
   opacity: 0;
@@ -1267,12 +1277,13 @@ h1 { margin: 0; font-size: clamp(56px, 7vw, 112px); font-weight: 700; letter-spa
   display: flex;
   align-items: center;
   justify-content: center;
-  min-width: 6.5em;
+  min-width: 9.5em;
   padding: 0.9vh 1vw;
   border: 1.5px solid transparent;
   border-radius: 6px;
   font-size: 13px;
   font-weight: 700;
+  white-space: nowrap;
 }
 .mr-split-sm {
   min-width: 4.8em;
@@ -1284,16 +1295,20 @@ h1 { margin: 0; font-size: clamp(56px, 7vw, 112px); font-weight: 700; letter-spa
 }
 .mr-local-data {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  min-width: 3.4em;
-  padding: 0.55vh 0.5vw;
-  border: 1.5px solid transparent;
-  border-radius: 6px;
-  font-size: 11px;
+  gap: 0.35em;
+  min-width: 6.5em;
+  max-width: 8.5em;
+  min-height: 4.2em;
+  padding: 0.55vh 0.55vw;
+  border: 1.5px solid var(--line);
+  border-radius: 8px;
+  background: #ffffff;
+  font-size: 13px;
   font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  box-sizing: border-box;
 }
 .mr-step-tag {
   font-size: 12px;

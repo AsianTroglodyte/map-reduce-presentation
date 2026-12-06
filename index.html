@@ -660,14 +660,14 @@ print(total)  # 55</code></pre>
           <div class="concept-slide mr-exec-slide">
             <div>
               <p class="concept-heading">First: split the input</p>
-              <p class="naive-note">Job setup. The MapReduce library cuts the input into map-sized pieces. For now, assume splits line up cleanly with files.</p>
+              <p class="naive-note">Job setup. The MapReduce library cuts the input into map-sized pieces. A larger file can become more than one split.</p>
             </div>
 
-            <div class="mr-split-beat" role="img" aria-label="Input files are cut into colored splits by the MapReduce library during job setup. Splits are assumed to line up with files.">
+            <div class="mr-split-beat" role="img" aria-label="Word-count inputs: File 1 becomes two map splits, File 2 becomes one.">
               <div class="mr-exec-col">
                 <span class="col-label">Input files</span>
-                <div class="mr-input-file mr-file-1">File 1</div>
-                <div class="mr-input-file mr-file-2">File 2</div>
+                <div class="mr-input-file mr-file-1">File 1 · apple is red apple</div>
+                <div class="mr-input-file mr-file-2">File 2 · red apple is</div>
               </div>
 
               <div class="mr-exec-read">
@@ -679,16 +679,14 @@ print(total)  # 55</code></pre>
               <div class="mr-exec-col">
                 <span class="col-label">Map splits</span>
                 <div class="mr-splits">
-                  <span class="mr-split mr-split-f1">split 0</span>
-                  <span class="mr-split mr-split-f1">split 1</span>
-                  <span class="mr-split mr-split-f1">split 2</span>
-                  <span class="mr-split mr-split-f2">split 3</span>
-                  <span class="mr-split mr-split-f2">split 4</span>
+                  <span class="mr-split mr-split-f1">split 0 · apple is</span>
+                  <span class="mr-split mr-split-f1">split 1 · red apple</span>
+                  <span class="mr-split mr-split-f2">split 2 · red apple is</span>
                 </div>
               </div>
             </div>
 
-            <p class="framing">Splitting is cheap control-plane work in the job library. We pretend file boundaries and split boundaries coincide; real systems can split inside a file or span chunks.</p>
+            <p class="framing">Splitting is cheap control-plane work in the job library. File 1 is large enough here to yield two splits; File 2 stays one.</p>
           </div>
         </section>
 
@@ -703,15 +701,13 @@ print(total)  # 55</code></pre>
               </div>
             </div>
 
-            <div class="mr-assign-beat" role="img" aria-label="Animated assignment: master sends map tasks in parallel; local data stays; each worker emits mapped intermediate output.">
+            <div class="mr-assign-beat" role="img" aria-label="Animated assignment: File 1 has two splits mapped in parallel with File 2; local words stay; each worker emits concrete (word, 1) pairs.">
               <div class="mr-exec-col">
                 <span class="col-label">Splits</span>
                 <div class="mr-splits" id="mr-assign-splits">
-                  <span class="mr-split mr-split-f1" data-split="0" data-file="1">split 0</span>
-                  <span class="mr-split mr-split-f1" data-split="1" data-file="1">split 1</span>
-                  <span class="mr-split mr-split-f1" data-split="2" data-file="1">split 2</span>
-                  <span class="mr-split mr-split-f2" data-split="3" data-file="2">split 3</span>
-                  <span class="mr-split mr-split-f2" data-split="4" data-file="2">split 4</span>
+                  <span class="mr-split mr-split-f1" data-split="0" data-file="1">split 0 · apple is</span>
+                  <span class="mr-split mr-split-f1" data-split="1" data-file="1">split 1 · red apple</span>
+                  <span class="mr-split mr-split-f2" data-split="2" data-file="2">split 2 · red apple is</span>
                 </div>
               </div>
 
@@ -725,34 +721,54 @@ print(total)  # 55</code></pre>
                 <div class="mr-worker-rows" id="mr-assign-workers">
                   <div class="mr-worker-blob" data-worker="0" data-file="1" data-accepts="0">
                     <span class="mr-oval mr-worker">worker</span>
-                    <span class="mr-local-data mr-split-f1">local</span>
+                    <span class="mr-local-data">
+                      <span class="key-apple">apple</span>
+                      <span class="key-is">is</span>
+                    </span>
                     <span class="box locality-map is-dim">map</span>
                     <span class="mr-assign-slot">
-                      <span class="mr-mapped-out mr-split-f1 is-slot-pending">⟨k,v⟩…</span>
+                      <span class="mr-mapped-out is-slot-pending">
+                        <span class="kv key-apple">apple: 1</span>
+                        <span class="kv key-is">is: 1</span>
+                      </span>
                     </span>
                   </div>
                   <div class="mr-worker-blob" data-worker="1" data-file="1" data-accepts="1">
                     <span class="mr-oval mr-worker">worker</span>
-                    <span class="mr-local-data mr-split-f1">local</span>
+                    <span class="mr-local-data">
+                      <span class="key-red">red</span>
+                      <span class="key-apple">apple</span>
+                    </span>
                     <span class="box locality-map is-dim">map</span>
                     <span class="mr-assign-slot">
-                      <span class="mr-mapped-out mr-split-f1 is-slot-pending">⟨k,v⟩…</span>
+                      <span class="mr-mapped-out is-slot-pending">
+                        <span class="kv key-red">red: 1</span>
+                        <span class="kv key-apple">apple: 1</span>
+                      </span>
                     </span>
                   </div>
-                  <div class="mr-worker-blob" data-worker="2" data-file="2" data-accepts="3">
+                  <div class="mr-worker-blob" data-worker="2" data-file="2" data-accepts="2">
                     <span class="mr-oval mr-worker">worker</span>
-                    <span class="mr-local-data mr-split-f2">local</span>
+                    <span class="mr-local-data">
+                      <span class="key-red">red</span>
+                      <span class="key-apple">apple</span>
+                      <span class="key-is">is</span>
+                    </span>
                     <span class="box locality-map is-dim">map</span>
                     <span class="mr-assign-slot">
-                      <span class="mr-mapped-out mr-split-f2 is-slot-pending">⟨k,v⟩…</span>
+                      <span class="mr-mapped-out is-slot-pending">
+                        <span class="kv key-red">red: 1</span>
+                        <span class="kv key-apple">apple: 1</span>
+                        <span class="kv key-is">is: 1</span>
+                      </span>
                     </span>
                   </div>
                 </div>
-                <p class="mr-assign-note">color = file · local stays · map emits intermediate pairs</p>
+                <p class="mr-assign-note">file 1 → two splits · local text stays · map emits (word, 1) pairs</p>
               </div>
             </div>
 
-            <p class="framing">The master assigns map tasks to workers that already store that split. Maps run in parallel beside the local copy and write intermediate output.</p>
+            <p class="framing">The master assigns map tasks to workers that already store that split. File 1’s two splits run in parallel with File 2’s split, writing the same intermediate pairs as in word count.</p>
           </div>
         </section>
 

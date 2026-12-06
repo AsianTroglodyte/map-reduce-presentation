@@ -4,7 +4,7 @@
   const ASSIGNMENTS = [
     { split: "0", worker: "0" },
     { split: "1", worker: "1" },
-    { split: "3", worker: "2" },
+    { split: "2", worker: "2" },
   ];
   const STEP_PAUSE_MS = 280;
   const FLIGHT_MS = 560;
