@@ -288,22 +288,3 @@
     restart();
   }
 })();
-
-(function () {
-  "use strict";
-
-  const slide = document.getElementById("chunk-hotspot-slide");
-  if (!slide) {
-    return;
-  }
-
-  slide.querySelectorAll(".replica-dots").forEach((host) => {
-    const count = Number(host.dataset.replicas || 0);
-    host.replaceChildren();
-    for (let i = 0; i < count; i += 1) {
-      const dot = document.createElement("span");
-      dot.className = "dot";
-      host.appendChild(dot);
-    }
-  });
-})();

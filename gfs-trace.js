@@ -148,8 +148,8 @@
       const sourceChunkId = source.dataset.chunk;
       const color = COLORS[colorKey(fileId, sourceChunkId)];
       const markerId = `gfs-arrow-${fileId}-${sourceChunkId}`;
-      // Start just past the legend chunk so the stroke never covers C1/C2 text.
-      const from = pointOn(source, slideRect, "right", 10);
+      // Legend sits to the right of stores; leave from its left so C1/C2 stay clear.
+      const from = pointOn(source, slideRect, "left", 10);
       const targets = matchingStore.filter(
         (chunk) => chunk.dataset.chunk === sourceChunkId
       );

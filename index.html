@@ -50,7 +50,7 @@
           </div>
         </section>
 
-                <section>
+<section>
           <div class="review-map-slide">
           <div class="review-slide">
             <h2 class="review-heading">Review: Map</h2>
@@ -106,7 +106,7 @@ print(squared)  # [1, 4, 9, 16, 25]</code></pre>
           </div>
         </section>
 
-        <section>
+<section>
           <div class="review-map-slide">
             <div class="review-slide">
               <h2 class="review-heading">Review: Reduce</h2>
@@ -163,6 +163,32 @@ print(total)  # 55</code></pre>
           </div>
         </section>
 
+<section id="parallel-slide">
+          <div class="parallel-slide">
+            <div class="parallel-title">
+              <p class="map-heading">map(square, data)</p>
+              <div class="box box-function">square(x) = x ** 2</div>
+            </div>
+
+            <div class="parallel-body">
+              <div class="lanes-panel">
+                <span class="map-label">120 items split across <span id="lane-summary">1 worker</span></span>
+                <div class="lanes" id="lanes" aria-hidden="true"></div>
+              </div>
+
+              <div class="control-panel">
+                <div class="slider-row">
+                  <label class="map-label" for="worker-slider">Workers</label>
+                  <input id="worker-slider" type="range" min="1" max="12" step="1" value="1" />
+                  <output id="worker-count" for="worker-slider">1</output>
+                </div>
+                <svg id="runtime-graph" class="runtime-graph" viewBox="0 0 400 220" role="img" aria-label="Estimated runtime in hours for each number of workers from 1 to 12"></svg>
+                <p class="runtime-readout"><span id="elapsed">0.00</span> hours of <span id="total-runtime">6.00</span> hours</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
 <section>
           <div class="concept-slide">
             <p class="concept-heading">map and reduce ≠ MapReduce</p>
@@ -186,21 +212,98 @@ print(total)  # 55</code></pre>
                   <span class="chip chip-soft">balance load</span>
                 </div>
               </div>
+            </div>
 
-              <div class="band band-cluster">
-                <span class="band-label">Cluster<small>machines holding the DFS data</small></span>
-                <div class="band-items">
-                  <span class="machine">machine 1</span>
-                  <span class="machine">machine 2</span>
-                  <span class="machine">machine 3</span>
-                  <span class="machine">machine 4</span>
-                  <span class="machine">machine 5</span>
-                  <span class="machine">machine 6</span>
+            <p class="framing">map and reduce are programming ideas. MapReduce is the system that makes them easy and efficient to run over Google’s distributed file system.</p>
+          </div>
+        </section>
+
+<section>
+          <div class="wordcount-slide">
+            <p class="concept-heading">Word count, end to end</p>
+
+            <div class="flow">
+              <div class="flow-col flow-map-stage">
+                <span class="column-label">map(file)<small>once per input file · your code</small></span>
+                <div class="map-row">
+                  <div class="file-box">
+                    <span class="box-tag">file 1</span>
+                    <span class="key-apple">apple</span> <span class="key-is">is</span> <span class="key-red">red</span>
+                  </div>
+                  <span class="callout" aria-hidden="true">map →</span>
+                  <div class="worker-box">
+                    <span class="box-tag">one map call</span>
+                    <span class="kv key-apple">apple: 1</span>
+                    <span class="kv key-is">is: 1</span>
+                    <span class="kv key-red">red: 1</span>
+                  </div>
+                </div>
+                <div class="map-row">
+                  <div class="file-box">
+                    <span class="box-tag">file 2</span>
+                    <span class="key-red">red</span> <span class="key-apple">apple</span>
+                  </div>
+                  <span class="callout" aria-hidden="true">map →</span>
+                  <div class="worker-box">
+                    <span class="box-tag">one map call</span>
+                    <span class="kv key-red">red: 1</span>
+                    <span class="kv key-apple">apple: 1</span>
+                  </div>
+                </div>
+              </div>
+
+              <span class="flow-arrow" aria-hidden="true">→</span>
+
+              <div class="flow-pairs">
+                <div class="pair pair-header">
+                  <span class="column-label">Shuffle partition<small>one unique key each · framework</small></span>
+                  <span class="flow-arrow pair-spacer" aria-hidden="true">→</span>
+                  <span class="column-label">reduce(partition)<small>once per key · your code</small></span>
+                </div>
+                <div class="pair">
+                  <div class="kv-box">
+                    <span class="box-tag key-apple">key: apple</span>
+                    <span class="kv key-apple">apple: 1</span>
+                    <span class="kv key-apple">apple: 1</span>
+                  </div>
+                  <span class="callout" aria-hidden="true">reduce →</span>
+                  <div class="kv-box reduce-box key-apple"><span class="kv key-apple">apple: 2</span></div>
+                </div>
+                <div class="pair">
+                  <div class="kv-box">
+                    <span class="box-tag key-is">key: is</span>
+                    <span class="kv key-is">is: 1</span>
+                  </div>
+                  <span class="callout" aria-hidden="true">reduce →</span>
+                  <div class="kv-box reduce-box key-is"><span class="kv key-is">is: 1</span></div>
+                </div>
+                <div class="pair">
+                  <div class="kv-box">
+                    <span class="box-tag key-red">key: red</span>
+                    <span class="kv key-red">red: 1</span>
+                    <span class="kv key-red">red: 1</span>
+                  </div>
+                  <span class="callout" aria-hidden="true">reduce →</span>
+                  <div class="kv-box reduce-box key-red"><span class="kv key-red">red: 2</span></div>
+                </div>
+              </div>
+
+              <span class="flow-arrow" aria-hidden="true">→</span>
+
+              <div class="flow-col flow-output">
+                <span class="column-label">Output file<small>one reduce result per key</small></span>
+                <div class="output-box">
+                  <span class="kv key-apple">apple: 2</span>
+                  <span class="kv key-is">is: 1</span>
+                  <span class="kv key-red">red: 2</span>
                 </div>
               </div>
             </div>
 
-            <p class="framing">map and reduce are programming ideas. MapReduce is the system that makes them easy — and efficient — to run over Google’s distributed file system.</p>
+            <div class="wordcount-caption">
+              <p>MapReduce works primarily with <strong>key-value pairs</strong>.</p>
+              <p class="kv-signatures"><code>map (k<sub>1</sub>, v<sub>1</sub>) → list(k<sub>2</sub>, v<sub>2</sub>)</code><span class="sig-sep">·</span><code>shuffle by k<sub>2</sub></code><span class="sig-sep">·</span><code>reduce (k<sub>2</sub>, list(v<sub>2</sub>)) → list(v<sub>2</sub>)</code></p>
+            </div>
           </div>
         </section>
 
@@ -247,7 +350,7 @@ print(total)  # 55</code></pre>
           </div>
         </section>
 
-        <section>
+<section>
           <div class="concept-slide">
             <div>
               <p class="concept-heading">Next: replicate whole files</p>
@@ -257,10 +360,6 @@ print(total)  # 55</code></pre>
             <div class="split">
               <div class="split-col">
                 <p class="col-label">The setup</p>
-                <div class="naive-master">
-                  <div class="gfs-node gfs-master">Master</div>
-                  <p class="gfs-master-note">file → replica machines</p>
-                </div>
                 <div class="naive-machines">
                   <div class="machine-card">
                     <span class="machine-tag">Machine A</span>
@@ -287,7 +386,6 @@ print(total)  # 55</code></pre>
                 <p class="col-label still-label">What remains hard</p>
                 <ul class="handles naive-issues">
                   <li><strong>Coarse unit</strong>You still move and serve whole files. You can’t place or read just part of a file on another machine.</li>
-                  <li><strong>Costly copies</strong>Every replica duplicates the entire file, even if only a hot region needs extra copies.</li>
                 </ul>
               </div>
             </div>
@@ -296,13 +394,45 @@ print(total)  # 55</code></pre>
           </div>
         </section>
 
-        <section>
+<section>
           <div class="concept-slide gfs-arch-slide">
             <div class="gfs-top">
               <div>
                 <p class="concept-heading">Then: split into chunks</p>
                 <p class="gfs-note">GFS’s key move · files become 64 MB chunks, placed and replicated independently</p>
               </div>
+            </div>
+
+            <div class="gfs-diagram">
+              <div class="gfs-servers-col">
+                <p class="gfs-servers-note">a chunkserver is just a computer / node in the DFS</p>
+                <div class="gfs-server-row">
+                  <div class="gfs-node gfs-chunkserver">Chunkserver</div>
+                  <div class="gfs-store">
+                    <span class="chunk chunk-f1c1" data-file="1" data-chunk="1">File 1 · Chunk 1</span>
+                    <span class="chunk chunk-f1c2" data-file="1" data-chunk="2">File 1 · Chunk 2</span>
+                    <span class="chunk chunk-f2c1" data-file="2" data-chunk="1">File 2 · Chunk 1</span>
+                  </div>
+                </div>
+                <div class="gfs-server-row">
+                  <div class="gfs-node gfs-chunkserver">Chunkserver</div>
+                  <div class="gfs-store">
+                    <span class="chunk chunk-f1c2" data-file="1" data-chunk="2">File 1 · Chunk 2</span>
+                    <span class="chunk chunk-f1c1" data-file="1" data-chunk="1">File 1 · Chunk 1</span>
+                    <span class="chunk chunk-f2c2" data-file="2" data-chunk="2">File 2 · Chunk 2</span>
+                  </div>
+                </div>
+                <div class="gfs-server-row">
+                  <div class="gfs-node gfs-chunkserver">Chunkserver</div>
+                  <div class="gfs-store">
+                    <span class="chunk chunk-f1c2" data-file="1" data-chunk="2">File 1 · Chunk 2</span>
+                    <span class="chunk chunk-f2c1" data-file="2" data-chunk="1">File 2 · Chunk 1</span>
+                    <span class="chunk chunk-f2c2" data-file="2" data-chunk="2">File 2 · Chunk 2</span>
+                  </div>
+                </div>
+                <p class="gfs-redundant">same chunk on multiple machines · replicate at chunk granularity</p>
+              </div>
+
               <div class="gfs-legend">
                 <span class="gfs-legend-title">two files · hover file or chunk to trace</span>
                 <button type="button" class="gfs-legend-file" data-file="1" aria-label="Highlight File 1 chunks across chunkservers">
@@ -339,79 +469,36 @@ print(total)  # 55</code></pre>
               </div>
             </div>
 
-            <div class="gfs-diagram">
-              <div class="gfs-master-block">
-                <div class="gfs-node gfs-master">Master</div>
-                <p class="gfs-master-note">file → chunk → replica locations</p>
-              </div>
-
-              <div class="gfs-links-control">
-                <span class="gfs-link-label">metadata</span>
-                <span class="gfs-link-line" aria-hidden="true"></span>
-              </div>
-
-              <div class="gfs-servers-col">
-                <p class="gfs-servers-note">a chunkserver is just a computer / node in the DFS</p>
-                <div class="gfs-server-row">
-                  <div class="gfs-node gfs-chunkserver">Chunkserver</div>
-                  <div class="gfs-store">
-                    <span class="chunk chunk-f1c1" data-file="1" data-chunk="1">File 1 · Chunk 1</span>
-                    <span class="chunk chunk-f1c2" data-file="1" data-chunk="2">File 1 · Chunk 2</span>
-                    <span class="chunk chunk-f2c1" data-file="2" data-chunk="1">File 2 · Chunk 1</span>
-                  </div>
-                </div>
-                <div class="gfs-server-row">
-                  <div class="gfs-node gfs-chunkserver">Chunkserver</div>
-                  <div class="gfs-store">
-                    <span class="chunk chunk-f1c2" data-file="1" data-chunk="2">File 1 · Chunk 2</span>
-                    <span class="chunk chunk-f1c1" data-file="1" data-chunk="1">File 1 · Chunk 1</span>
-                    <span class="chunk chunk-f2c2" data-file="2" data-chunk="2">File 2 · Chunk 2</span>
-                  </div>
-                </div>
-                <div class="gfs-server-row">
-                  <div class="gfs-node gfs-chunkserver">Chunkserver</div>
-                  <div class="gfs-store">
-                    <span class="chunk chunk-f1c2" data-file="1" data-chunk="2">File 1 · Chunk 2</span>
-                    <span class="chunk chunk-f2c1" data-file="2" data-chunk="1">File 2 · Chunk 1</span>
-                    <span class="chunk chunk-f2c2" data-file="2" data-chunk="2">File 2 · Chunk 2</span>
-                  </div>
-                </div>
-                <p class="gfs-redundant">same chunk on multiple machines · replicate at chunk granularity</p>
-              </div>
-            </div>
-
             <p class="framing">Chunking enables parallel reads of one file and shrinks failure blast radius. Replication at chunk granularity makes lost pieces recoverable.</p>
           </div>
         </section>
 
-        <section id="chunk-throughput-slide">
+<section id="chunk-throughput-slide">
           <div class="chunk-throughput-slide">
-            <div class="throughput-top">
-              <div>
-                <p class="concept-heading">Partitions improve throughput</p>
-                <p class="naive-note">File 1’s chunks live on different chunkservers — ordinary computers in the DFS. Each chunk holds many records.</p>
-              </div>
-              <div class="throughput-file gfs-legend-file" data-file="1" aria-hidden="true">
-                <span class="file-glyph">
-                  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8">
-                    <path d="M7 3.5h7l4 4V20a1.5 1.5 0 0 1-1.5 1.5h-9.5A1.5 1.5 0 0 1 5.5 20V5A1.5 1.5 0 0 1 7 3.5Z"/>
-                    <path d="M14 3.5V8h4"/>
-                  </svg>
-                </span>
-                <span class="gfs-legend-meta">
-                  <span class="gfs-legend-name">File 1</span>
-                  <span class="gfs-chunk-strip">
-                    <span class="chunk chunk-a">C1</span>
-                    <span class="chunk chunk-b">C2</span>
-                    <span class="chunk chunk-c">C3</span>
-                    <span class="chunk chunk-d">C4</span>
-                  </span>
-                </span>
-              </div>
+            <div>
+              <p class="concept-heading">Partitions improve throughput</p>
+              <p class="naive-note">File 1’s chunks live on different chunkservers, ordinary computers in the DFS. Each chunk holds many records.</p>
             </div>
 
             <div class="throughput-body throughput-body-solo">
               <div class="throughput-main">
+                <div class="throughput-file gfs-legend-file" data-file="1" aria-hidden="true">
+                  <span class="file-glyph">
+                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8">
+                      <path d="M7 3.5h7l4 4V20a1.5 1.5 0 0 1-1.5 1.5h-9.5A1.5 1.5 0 0 1 5.5 20V5A1.5 1.5 0 0 1 7 3.5Z"/>
+                      <path d="M14 3.5V8h4"/>
+                    </svg>
+                  </span>
+                  <span class="gfs-legend-meta">
+                    <span class="gfs-legend-name">File 1</span>
+                    <span class="gfs-chunk-strip">
+                      <span class="chunk chunk-a">C1</span>
+                      <span class="chunk chunk-b">C2</span>
+                      <span class="chunk chunk-c">C3</span>
+                      <span class="chunk chunk-d">C4</span>
+                    </span>
+                  </span>
+                </div>
                 <p class="reader-summary" id="reader-summary">1 DFS node holds and reads the whole file</p>
                 <div class="throughput-servers" id="chunk-servers">
                   <div class="gfs-server-row throughput-server" data-server="0">
@@ -463,157 +550,213 @@ print(total)  # 55</code></pre>
           </div>
         </section>
 
-        <section id="chunk-hotspot-slide">
-          <div class="concept-slide chunk-hotspot-slide">
+        <section id="locality-ship-slide">
+          <div class="concept-slide locality-slide">
             <div>
-              <p class="concept-heading">Partitions make hotspots tunable</p>
-              <p class="naive-note">Demand is rarely uniform inside a file. Chunking lets policy follow the hot region.</p>
+              <p class="concept-heading">First idea: ship the data</p>
+              <p class="naive-note">Naive approach: pull data to a compute pool, then run map in parallel there.</p>
             </div>
 
-            <div class="hotspot-layout">
-              <div class="file-strip" aria-hidden="true">
-                <span class="file-strip-label">File 1</span>
-                <div class="file-strip-chunks">
-                  <span class="chunk chunk-a strip-chunk">C1</span>
-                  <span class="chunk chunk-b strip-chunk is-hot">C2 · hot</span>
-                  <span class="chunk chunk-c strip-chunk">C3</span>
-                  <span class="chunk chunk-d strip-chunk">C4</span>
+            <div class="locality-ship" role="img" aria-label="Data leaves three DFS nodes over the network to a compute pool that runs map workers">
+              <div class="locality-sources">
+                <span class="col-label">DFS nodes · data at rest</span>
+                <div class="locality-source">
+                  <div class="gfs-node gfs-chunkserver">Chunkserver</div>
+                  <div class="locality-data">data</div>
+                </div>
+                <div class="locality-source">
+                  <div class="gfs-node gfs-chunkserver">Chunkserver</div>
+                  <div class="locality-data">data</div>
+                </div>
+                <div class="locality-source">
+                  <div class="gfs-node gfs-chunkserver">Chunkserver</div>
+                  <div class="locality-data">data</div>
                 </div>
               </div>
 
-              <div class="hotspot-compare">
-                <div class="control-panel hotspot-panel">
-                  <p class="col-label">Whole-file replication</p>
-                  <p class="hotspot-copy">To ease load on the hot region, you’d copy the <em>entire file</em> again.</p>
-                  <div class="hotspot-file-copies">
-                    <div class="whole-file whole-file-1">File 1<small>copy A</small></div>
-                    <div class="whole-file whole-file-1 whole-file-copy">File 1<small>copy B</small></div>
-                    <div class="whole-file whole-file-1 whole-file-copy">File 1<small>copy C</small></div>
-                  </div>
-                </div>
+              <div class="locality-flow" aria-hidden="true">
+                <span class="locality-flow-label">network copy</span>
+                <span class="locality-arrow"></span>
+                <p class="locality-bandwidth">
+                  ~330 MB/s
+                  <small>3 × ~110 MB/s on 1 Gb/s links</small>
+                </p>
+              </div>
 
-                <div class="control-panel hotspot-panel hotspot-panel-focus">
-                  <p class="col-label">Chunk-level replication</p>
-                  <p class="hotspot-copy">Add replicas for <em>just chunk 2</em>. Cold chunks stay at the normal factor.</p>
-                  <div class="hotspot-replicas" id="hotspot-replicas">
-                    <div class="hotspot-row">
-                      <span class="chunk chunk-a">C1</span>
-                      <span class="replica-dots" data-replicas="2"></span>
-                      <span class="replica-caption">2 replicas</span>
-                    </div>
-                    <div class="hotspot-row hotspot-row-hot">
-                      <span class="chunk chunk-b">C2</span>
-                      <span class="replica-dots" data-replicas="4"></span>
-                      <span class="replica-caption">4 replicas · hot</span>
-                    </div>
-                    <div class="hotspot-row">
-                      <span class="chunk chunk-c">C3</span>
-                      <span class="replica-dots" data-replicas="2"></span>
-                      <span class="replica-caption">2 replicas</span>
-                    </div>
-                    <div class="hotspot-row">
-                      <span class="chunk chunk-d">C4</span>
-                      <span class="replica-dots" data-replicas="2"></span>
-                      <span class="replica-caption">2 replicas</span>
-                    </div>
+              <div class="locality-sink">
+                <span class="col-label">Compute pool</span>
+                <div class="locality-sink-body">
+                  <div class="gfs-node locality-pool-node">Compute pool</div>
+                  <div class="locality-data locality-data-tall">data</div>
+                  <div class="locality-workers">
+                    <span class="box">map</span>
+                    <span class="box">map</span>
+                    <span class="box">map</span>
+                    <span class="box">map</span>
                   </div>
                 </div>
               </div>
             </div>
 
-            <p class="framing">Same grain idea as DB partitions — act on the unit of placement — but here the unit is a file region under multi-client load, not a key under query load.</p>
+            <p class="framing">Parallelism is easy once the bytes are local to the workers, but all of that data crossed the network first.</p>
+          </div>
+        </section>
+
+        <section>
+          <div class="concept-slide locality-slide">
+            <div>
+              <p class="concept-heading">Better: send the map to the data</p>
+              <p class="naive-note">Same machines, but now the map goes to where the data already lives.</p>
+            </div>
+
+            <div class="locality-ship" role="img" aria-label="Map tasks go from the compute pool to DFS nodes that already hold the data">
+              <div class="locality-sources">
+                <span class="col-label">DFS nodes · data stays</span>
+                <div class="locality-source">
+                  <div class="gfs-node gfs-chunkserver">Chunkserver</div>
+                  <div class="locality-data">data</div>
+                  <span class="box locality-map">map</span>
+                </div>
+                <div class="locality-source">
+                  <div class="gfs-node gfs-chunkserver">Chunkserver</div>
+                  <div class="locality-data">data</div>
+                  <span class="box locality-map">map</span>
+                </div>
+                <div class="locality-source">
+                  <div class="gfs-node gfs-chunkserver">Chunkserver</div>
+                  <div class="locality-data">data</div>
+                  <span class="box locality-map">map</span>
+                </div>
+              </div>
+
+              <div class="locality-flow" aria-hidden="true">
+                <span class="locality-flow-label">place maps</span>
+                <span class="locality-arrow locality-arrow-back"></span>
+                <p class="locality-bandwidth">
+                  ~KB
+                  <small>code + metadata, not the dataset</small>
+                </p>
+              </div>
+
+              <div class="locality-sink">
+                <span class="col-label">Compute pool</span>
+                <div class="locality-sink-body">
+                  <div class="gfs-node locality-pool-node">Compute pool</div>
+                  <div class="locality-workers">
+                    <span class="box">map</span>
+                    <span class="box">map</span>
+                    <span class="box">map</span>
+                    <span class="box">map</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <p class="framing">Same parallelism, without hauling the input across the network first.</p>
+          </div>
+        </section>
+
+        <section>
+          <div class="concept-slide mr-exec-slide">
+            <div>
+              <p class="concept-heading">First: split the input</p>
+              <p class="naive-note">Job setup. The MapReduce library cuts the input into map-sized pieces. For now, assume splits line up cleanly with files.</p>
+            </div>
+
+            <div class="mr-split-beat" role="img" aria-label="Input files are cut into colored splits by the MapReduce library during job setup. Splits are assumed to line up with files.">
+              <div class="mr-exec-col">
+                <span class="col-label">Input files</span>
+                <div class="mr-input-file mr-file-1">File 1</div>
+                <div class="mr-input-file mr-file-2">File 2</div>
+              </div>
+
+              <div class="mr-exec-read">
+                <span class="mr-step-tag">MapReduce library</span>
+                <span class="locality-arrow"></span>
+                <span class="mr-step-tag">asks DFS for sizes / layout</span>
+              </div>
+
+              <div class="mr-exec-col">
+                <span class="col-label">Map splits</span>
+                <div class="mr-splits">
+                  <span class="mr-split mr-split-f1">split 0</span>
+                  <span class="mr-split mr-split-f1">split 1</span>
+                  <span class="mr-split mr-split-f1">split 2</span>
+                  <span class="mr-split mr-split-f2">split 3</span>
+                  <span class="mr-split mr-split-f2">split 4</span>
+                </div>
+              </div>
+            </div>
+
+            <p class="framing">Splitting is cheap control-plane work in the job library. We pretend file boundaries and split boundaries coincide; real systems can split inside a file or span chunks.</p>
+          </div>
+        </section>
+
+        <section id="mr-assign-slide">
+          <div class="concept-slide mr-exec-slide">
+            <div>
+              <p class="concept-heading">Then: assign splits to workers</p>
+              <p class="naive-note">Runtime. The master schedules each split onto a worker, preferring machines that already hold the data.</p>
+              <div class="mr-assign-controls">
+                <button type="button" class="mr-assign-btn" id="mr-assign-btn">Assign</button>
+                <span class="mr-step-tag" id="mr-assign-status">ready</span>
+              </div>
+            </div>
+
+            <div class="mr-assign-beat" role="img" aria-label="Animated assignment: master sends map tasks in parallel; local data stays; each worker emits mapped intermediate output.">
+              <div class="mr-exec-col">
+                <span class="col-label">Splits</span>
+                <div class="mr-splits" id="mr-assign-splits">
+                  <span class="mr-split mr-split-f1" data-split="0" data-file="1">split 0</span>
+                  <span class="mr-split mr-split-f1" data-split="1" data-file="1">split 1</span>
+                  <span class="mr-split mr-split-f1" data-split="2" data-file="1">split 2</span>
+                  <span class="mr-split mr-split-f2" data-split="3" data-file="2">split 3</span>
+                  <span class="mr-split mr-split-f2" data-split="4" data-file="2">split 4</span>
+                </div>
+              </div>
+
+              <div class="mr-assign-bridge">
+                <div class="mr-oval mr-master" id="mr-assign-master">Master</div>
+                <span class="locality-arrow"></span>
+              </div>
+
+              <div class="mr-exec-col">
+                <span class="col-label">Workers · data already local</span>
+                <div class="mr-worker-rows" id="mr-assign-workers">
+                  <div class="mr-worker-blob" data-worker="0" data-file="1" data-accepts="0">
+                    <span class="mr-oval mr-worker">worker</span>
+                    <span class="mr-local-data mr-split-f1">local</span>
+                    <span class="box locality-map is-dim">map</span>
+                    <span class="mr-assign-slot">
+                      <span class="mr-mapped-out mr-split-f1 is-slot-pending">⟨k,v⟩…</span>
+                    </span>
+                  </div>
+                  <div class="mr-worker-blob" data-worker="1" data-file="1" data-accepts="1">
+                    <span class="mr-oval mr-worker">worker</span>
+                    <span class="mr-local-data mr-split-f1">local</span>
+                    <span class="box locality-map is-dim">map</span>
+                    <span class="mr-assign-slot">
+                      <span class="mr-mapped-out mr-split-f1 is-slot-pending">⟨k,v⟩…</span>
+                    </span>
+                  </div>
+                  <div class="mr-worker-blob" data-worker="2" data-file="2" data-accepts="3">
+                    <span class="mr-oval mr-worker">worker</span>
+                    <span class="mr-local-data mr-split-f2">local</span>
+                    <span class="box locality-map is-dim">map</span>
+                    <span class="mr-assign-slot">
+                      <span class="mr-mapped-out mr-split-f2 is-slot-pending">⟨k,v⟩…</span>
+                    </span>
+                  </div>
+                </div>
+                <p class="mr-assign-note">color = file · local stays · map emits intermediate pairs</p>
+              </div>
+            </div>
+
+            <p class="framing">The master assigns map tasks to workers that already store that split. Maps run in parallel beside the local copy and write intermediate output.</p>
           </div>
         </section>
 
 <section>
-          <div class="wordcount-slide">
-            <p class="concept-heading">Word count, end to end</p>
-
-            <div class="flow">
-              <div class="flow-col flow-map-stage">
-                <span class="column-label">map(file)<small>once per input file · your code</small></span>
-                <div class="map-row">
-                  <div class="file-box">
-                    <span class="box-tag">file 1</span>
-                    <span class="key-apple">apple</span> <span class="key-is">is</span> <span class="key-red">red</span>
-                  </div>
-                  <span class="callout" aria-hidden="true">map →</span>
-                  <div class="worker-box">
-                    <span class="box-tag">one map call</span>
-                    <span class="kv key-apple">apple – 1</span>
-                    <span class="kv key-is">is – 1</span>
-                    <span class="kv key-red">red – 1</span>
-                  </div>
-                </div>
-                <div class="map-row">
-                  <div class="file-box">
-                    <span class="box-tag">file 2</span>
-                    <span class="key-red">red</span> <span class="key-apple">apple</span>
-                  </div>
-                  <span class="callout" aria-hidden="true">map →</span>
-                  <div class="worker-box">
-                    <span class="box-tag">one map call</span>
-                    <span class="kv key-red">red – 1</span>
-                    <span class="kv key-apple">apple – 1</span>
-                  </div>
-                </div>
-              </div>
-
-              <span class="flow-arrow" aria-hidden="true">→</span>
-
-              <div class="flow-pairs">
-                <div class="pair pair-header">
-                  <span class="column-label">Shuffle partition<small>one unique key each · framework</small></span>
-                  <span class="flow-arrow pair-spacer" aria-hidden="true">→</span>
-                  <span class="column-label">reduce(partition)<small>once per key · your code</small></span>
-                </div>
-                <div class="pair">
-                  <div class="kv-box">
-                    <span class="box-tag key-apple">key: apple</span>
-                    <span class="kv key-apple">apple – 1</span>
-                    <span class="kv key-apple">apple – 1</span>
-                  </div>
-                  <span class="callout" aria-hidden="true">reduce →</span>
-                  <div class="kv-box reduce-box key-apple"><span class="kv key-apple">apple – 2</span></div>
-                </div>
-                <div class="pair">
-                  <div class="kv-box">
-                    <span class="box-tag key-is">key: is</span>
-                    <span class="kv key-is">is – 1</span>
-                  </div>
-                  <span class="callout" aria-hidden="true">reduce →</span>
-                  <div class="kv-box reduce-box key-is"><span class="kv key-is">is – 1</span></div>
-                </div>
-                <div class="pair">
-                  <div class="kv-box">
-                    <span class="box-tag key-red">key: red</span>
-                    <span class="kv key-red">red – 1</span>
-                    <span class="kv key-red">red – 1</span>
-                  </div>
-                  <span class="callout" aria-hidden="true">reduce →</span>
-                  <div class="kv-box reduce-box key-red"><span class="kv key-red">red – 2</span></div>
-                </div>
-              </div>
-
-              <span class="flow-arrow" aria-hidden="true">→</span>
-
-              <div class="flow-col flow-output">
-                <span class="column-label">Output file<small>one reduce result per key</small></span>
-                <div class="output-box">
-                  <span class="kv key-apple">apple – 2</span>
-                  <span class="kv key-is">is – 1</span>
-                  <span class="kv key-red">red – 2</span>
-                </div>
-              </div>
-            </div>
-
-            <div class="wordcount-caption">
-              <p>MapReduce works primarily with <strong>key–value pairs</strong>.</p>
-              <p class="kv-signatures"><code>map (k<sub>1</sub>, v<sub>1</sub>) → list(k<sub>2</sub>, v<sub>2</sub>)</code><span class="sig-sep">·</span><code>shuffle by k<sub>2</sub></code><span class="sig-sep">·</span><code>reduce (k<sub>2</sub>, list(v<sub>2</sub>)) → list(v<sub>2</sub>)</code></p>
-            </div>
-          </div>
-        </section>
-        <section>
           <div class="concept-slide">
             <p class="concept-heading">What you write vs. what the framework does</p>
 
@@ -639,172 +782,7 @@ print(total)  # 55</code></pre>
             <p class="framing">This talk uses MapReduce as a lens for how distributed systems process data.</p>
           </div>
         </section>
-
-        <section id="parallel-slide">
-          <div class="parallel-slide">
-            <div class="parallel-title">
-              <p class="map-heading">map(square, data)</p>
-              <div class="box box-function">square(x) = x ** 2</div>
-            </div>
-
-            <div class="parallel-body">
-              <div class="lanes-panel">
-                <span class="map-label">120 items split across <span id="lane-summary">1 worker</span></span>
-                <div class="lanes" id="lanes" aria-hidden="true"></div>
-              </div>
-
-              <div class="control-panel">
-                <div class="slider-row">
-                  <label class="map-label" for="worker-slider">Workers</label>
-                  <input id="worker-slider" type="range" min="1" max="12" step="1" value="1" />
-                  <output id="worker-count" for="worker-slider">1</output>
-                </div>
-                <svg id="runtime-graph" class="runtime-graph" viewBox="0 0 400 220" role="img" aria-label="Estimated runtime in hours for each number of workers from 1 to 12"></svg>
-                <p class="runtime-readout"><span id="elapsed">0.00</span> hours of <span id="total-runtime">6.00</span> hours</p>
-              </div>
-            </div>
-          </div>
-        </section>
-                <section>
-          <div class="concept-slide">
-            <p class="concept-heading">Toward distributed storage</p>
-            <p class="gfs-note">A conceptual progression of design choices — not the literal history of GFS.</p>
-
-            <div class="stages">
-              <div class="stage">
-                <span class="stage-num">1</span>
-                <p class="stage-title">Whole-file storage</p>
-                <div class="stage-diagram">
-                  <div class="machine-card">
-                    <span class="machine-tag">Machine A</span>
-                    <div class="file-unit">File A</div>
-                  </div>
-                </div>
-                <p class="stage-problem">Simple, but a machine failure makes the file unavailable.</p>
-              </div>
-
-              <span class="stage-arrow" aria-hidden="true">→</span>
-
-              <div class="stage">
-                <span class="stage-num">2</span>
-                <p class="stage-title">Whole-file replication</p>
-                <div class="stage-diagram stage-diagram-row">
-                  <div class="machine-card">
-                    <span class="machine-tag">Machine A</span>
-                    <div class="file-unit">File A</div>
-                  </div>
-                  <div class="machine-card">
-                    <span class="machine-tag">Machine B</span>
-                    <div class="file-unit file-copy">File A</div>
-                  </div>
-                </div>
-                <p class="stage-problem">Better availability, but every replica is a full copy of the file.</p>
-              </div>
-
-              <span class="stage-arrow" aria-hidden="true">→</span>
-
-              <div class="stage stage-focus">
-                <span class="stage-num">3</span>
-                <p class="stage-title">Chunk-based storage</p>
-                <div class="stage-diagram">
-                  <div class="machine-card">
-                    <span class="machine-tag">Machine A</span>
-                    <div class="chunk-row">
-                      <span class="chunk chunk-a">1</span>
-                      <span class="chunk chunk-c">3</span>
-                    </div>
-                  </div>
-                  <div class="machine-card">
-                    <span class="machine-tag">Machine B</span>
-                    <div class="chunk-row">
-                      <span class="chunk chunk-a">1</span>
-                      <span class="chunk chunk-b">2</span>
-                      <span class="chunk chunk-d">4</span>
-                    </div>
-                  </div>
-                  <div class="machine-card">
-                    <span class="machine-tag">Machine C</span>
-                    <div class="chunk-row">
-                      <span class="chunk chunk-b">2</span>
-                      <span class="chunk chunk-c">3</span>
-                      <span class="chunk chunk-d">4</span>
-                    </div>
-                  </div>
-                </div>
-                <p class="stage-problem">Chunks are placed and replicated independently.</p>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section>
-          <div class="concept-slide">
-            <p class="concept-heading">What chunking enables</p>
-
-            <div class="benefit-grid">
-              <div class="benefit">
-                <p class="benefit-title">Parallelism</p>
-                <p class="benefit-body">Different machines can serve different portions of a file at the same time.</p>
-              </div>
-              <div class="benefit">
-                <p class="benefit-title">Load distribution</p>
-                <p class="benefit-body">Requests can be spread across many chunkservers instead of one machine.</p>
-              </div>
-              <div class="benefit">
-                <p class="benefit-title">Fault tolerance</p>
-                <p class="benefit-body">A lost chunk replica can be recovered from another replica of that chunk.</p>
-              </div>
-              <div class="benefit">
-                <p class="benefit-title">Flexible placement</p>
-                <p class="benefit-body">Place and replicate chunks independently, instead of moving whole files.</p>
-              </div>
-            </div>
-
-            <div class="nuance-list">
-              <p><strong>Chunking ≠ free performance.</strong> It enables parallel access; real speed depends on workload, network, and scheduling.</p>
-              <p><strong>Replication and chunking solve different problems.</strong> Replication gives availability. Chunking gives independent distribution. Together they make a flexible distributed store.</p>
-            </div>
-          </div>
-        </section>
-
-                <section>
-          <div class="concept-slide">
-            <p class="concept-heading">GFS makes MapReduce locality possible</p>
-
-            <div class="bridge">
-              <div class="bridge-col">
-                <p class="col-label">GFS</p>
-                <div class="bridge-flow">
-                  <span class="chip chip-soft">Files</span>
-                  <span class="bridge-arrow">→</span>
-                  <span class="chip chip-soft">64 MB chunks</span>
-                  <span class="bridge-arrow">→</span>
-                  <span class="chip chip-soft">replicated on chunkservers</span>
-                </div>
-                <p class="col-note">Physical storage units, with known replica locations.</p>
-              </div>
-
-              <div class="bridge-col">
-                <p class="col-label">MapReduce</p>
-                <div class="bridge-flow">
-                  <span class="chip chip-soft">Files</span>
-                  <span class="bridge-arrow">→</span>
-                  <span class="chip chip-soft">input splits</span>
-                  <span class="bridge-arrow">→</span>
-                  <span class="chip chip-soft">map tasks</span>
-                </div>
-                <p class="col-note">Logical units of work. The scheduler places a map task near a replica of its split.</p>
-              </div>
-            </div>
-
-            <div class="bridge-point">
-              <p><strong>Chunks ≠ splits.</strong> GFS chunks are how data is stored. MapReduce splits are how computation is divided. Locality-aware scheduling uses GFS’s chunk-location metadata to put computation near the data.</p>
-            </div>
-          </div>
-        </section>
-
       </div>
-    </div>
     <script src="https://cdn.jsdelivr.net/npm/reveal.js@5/dist/reveal.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/reveal.js@5/plugin/highlight/highlight.js"></script>
     <script>
@@ -816,5 +794,6 @@ print(total)  # 55</code></pre>
     <script src="parallel.js"></script>
     <script src="chunk-throughput.js"></script>
     <script src="gfs-trace.js"></script>
+    <script src="mr-assign.js"></script>
   </body>
 </html>
