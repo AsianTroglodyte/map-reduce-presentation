@@ -663,30 +663,59 @@ print(total)  # 55</code></pre>
               <p class="naive-note">Job setup. The MapReduce library cuts the input into map-sized pieces. A larger file can become more than one split.</p>
             </div>
 
-            <div class="mr-split-beat" role="img" aria-label="Word-count inputs: File 1 becomes two map splits, File 2 becomes one.">
-              <div class="mr-exec-col">
-                <span class="col-label">Input files</span>
-                <div class="mr-input-file mr-file-1">File 1 · apple is red apple</div>
-                <div class="mr-input-file mr-file-2">File 2 · red apple is</div>
+            <div class="mr-split-stack">
+              <div class="mr-split-beat" role="img" aria-label="Word-count inputs: File 1 becomes two map splits, File 2 becomes one.">
+                <div class="mr-exec-col">
+                  <span class="col-label">Input files</span>
+                  <div class="mr-input-file mr-file-1">File 1 · apple is red apple</div>
+                  <div class="mr-input-file mr-file-2">File 2 · red apple is</div>
+                </div>
+
+                <div class="mr-exec-read">
+                  <span class="mr-step-tag">MapReduce library</span>
+                  <span class="locality-arrow"></span>
+                  <span class="mr-step-tag">asks DFS for sizes / layout</span>
+                </div>
+
+                <div class="mr-exec-col">
+                  <span class="col-label">Map splits</span>
+                  <div class="mr-splits">
+                    <span class="mr-split mr-split-f1">split 0 · apple is</span>
+                    <span class="mr-split mr-split-f1">split 1 · red apple</span>
+                    <span class="mr-split mr-split-f2">split 2 · red apple is</span>
+                  </div>
+                </div>
               </div>
 
-              <div class="mr-exec-read">
-                <span class="mr-step-tag">MapReduce library</span>
-                <span class="locality-arrow"></span>
-                <span class="mr-step-tag">asks DFS for sizes / layout</span>
-              </div>
-
-              <div class="mr-exec-col">
-                <span class="col-label">Map splits</span>
-                <div class="mr-splits">
-                  <span class="mr-split mr-split-f1">split 0 · apple is</span>
-                  <span class="mr-split mr-split-f1">split 1 · red apple</span>
-                  <span class="mr-split mr-split-f2">split 2 · red apple is</span>
+              <div class="mr-align" role="img" aria-label="Assumption: each 64 MB map split lines up with one 64 MB GFS chunk.">
+                <p class="mr-align-label">For now: split size = chunk size = 64 MB · one split ↔ one chunk</p>
+                <div class="mr-align-rows">
+                  <div class="mr-align-row">
+                    <span class="mr-align-key">splits</span>
+                    <div class="mr-align-track">
+                      <span class="mr-align-cell mr-split-f1">split 0</span>
+                      <span class="mr-align-cell mr-split-f1">split 1</span>
+                      <span class="mr-align-cell mr-split-f2">split 2</span>
+                    </div>
+                  </div>
+                  <div class="mr-align-joins" aria-hidden="true">
+                    <span class="mr-align-join">‖</span>
+                    <span class="mr-align-join">‖</span>
+                    <span class="mr-align-join">‖</span>
+                  </div>
+                  <div class="mr-align-row">
+                    <span class="mr-align-key">chunks</span>
+                    <div class="mr-align-track">
+                      <span class="mr-align-cell mr-split-f1">F1 · C1 · 64 MB</span>
+                      <span class="mr-align-cell mr-split-f1">F1 · C2 · 64 MB</span>
+                      <span class="mr-align-cell mr-split-f2">F2 · C1 · 64 MB</span>
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
 
-            <p class="framing">Splitting is cheap control-plane work in the job library. File 1 is large enough here to yield two splits; File 2 stays one.</p>
+            <p class="framing">Splitting is cheap control-plane work in the job library. File 1 yields two splits; File 2 stays one. We size splits like GFS chunks so they line up one-to-one.</p>
           </div>
         </section>
 
@@ -765,6 +794,7 @@ print(total)  # 55</code></pre>
                   </div>
                 </div>
                 <p class="mr-assign-note">file 1 → two splits · local text stays · map emits (word, 1) pairs</p>
+                <p class="mr-assign-note mr-assign-aside">Also present, omitted here: other unrelated files on these machines (plus replicas), and other workers in the cluster.</p>
               </div>
             </div>
 

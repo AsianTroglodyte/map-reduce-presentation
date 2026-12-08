@@ -1047,6 +1047,13 @@ h1 { margin: 0; font-size: clamp(56px, 7vw, 112px); font-weight: 700; letter-spa
 }
 
 .mr-exec-slide { gap: 3vh; }
+.mr-split-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4.2vh;
+  width: 100%;
+}
 .mr-split-beat,
 .mr-assign-beat {
   display: grid;
@@ -1055,6 +1062,75 @@ h1 { margin: 0; font-size: clamp(56px, 7vw, 112px); font-weight: 700; letter-spa
   align-items: center;
   justify-content: center;
   width: 100%;
+}
+.mr-align {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.9vh;
+  width: min(100%, 42em);
+}
+.mr-align-label {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  text-align: center;
+}
+.mr-align-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25vh;
+}
+.mr-align-row {
+  display: grid;
+  grid-template-columns: 4.5em 1fr;
+  gap: 0.7vw;
+  align-items: center;
+}
+.mr-align-key {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+  text-align: right;
+}
+.mr-align-track {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.55vw;
+}
+.mr-align-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.3em;
+  padding: 0.45vh 0.4vw;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+  line-height: 1.2;
+  color: #ffffff;
+}
+.mr-align-joins {
+  display: grid;
+  grid-template-columns: 4.5em repeat(3, minmax(0, 1fr));
+  gap: 0.55vw;
+  align-items: center;
+}
+.mr-align-joins::before {
+  content: "";
+}
+.mr-align-join {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--muted);
+  line-height: 1;
 }
 .mr-assign-beat {
   --key-apple: #2f5bea;
@@ -1320,6 +1396,11 @@ h1 { margin: 0; font-size: clamp(56px, 7vw, 112px); font-weight: 700; letter-spa
   margin: 0.4vh 0 0;
   font-size: 12px;
   color: var(--muted);
+}
+.mr-assign-aside {
+  max-width: 28em;
+  font-size: 11px;
+  opacity: 0.85;
 }
 
 .locality-bandwidth {
