@@ -19,6 +19,8 @@
   const master = document.getElementById("mr-assign-master");
   const status = document.getElementById("mr-assign-status");
   const button = document.getElementById("mr-assign-btn");
+  const parallelNote = document.getElementById("mr-assign-parallel");
+  const asideNote = document.getElementById("mr-assign-aside");
   const splitElements = [...slide.querySelectorAll("#mr-assign-splits .mr-split")];
   const workerElements = [...slide.querySelectorAll("#mr-assign-workers .mr-worker-blob")];
 
@@ -75,6 +77,12 @@
       map.classList.remove("is-live");
     });
     document.querySelectorAll(".mr-assign-flyer").forEach((el) => el.remove());
+    if (parallelNote) {
+      parallelNote.classList.add("is-hidden");
+    }
+    if (asideNote) {
+      asideNote.classList.add("is-hidden");
+    }
     button.disabled = false;
     button.textContent = "Assign";
   }
@@ -171,6 +179,9 @@
       map.classList.add("is-live");
     });
     status.textContent = "maps running in parallel";
+    if (parallelNote) {
+      parallelNote.classList.remove("is-hidden");
+    }
     await wait(MAP_PROCESS_MS);
     if (token !== runToken) {
       return;
@@ -189,6 +200,9 @@
       workerEl.classList.remove("is-target");
     });
     master.classList.remove("is-active");
+    if (asideNote) {
+      asideNote.classList.remove("is-hidden");
+    }
     status.textContent = "mapped · locality honored";
     button.disabled = false;
     button.textContent = "Replay";
