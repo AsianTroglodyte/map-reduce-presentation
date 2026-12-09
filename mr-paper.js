@@ -138,6 +138,7 @@
 
   // --- Worker failure ---
   (() => {
+    const FLIGHT_MS = 1120;
     const btn = document.getElementById("mr-worker-fail-btn");
     const status = document.getElementById("mr-worker-fail-status");
     const framing = document.getElementById("mr-worker-fail-framing");
@@ -152,35 +153,88 @@
     let token = 0;
     let running = false;
 
+    function clearFlyers() {
+      document.querySelectorAll(".mr-fail-flyer").forEach((el) => el.remove());
+    }
+
+    function flyTask(fromEl, toEl, label) {
+      return new Promise((resolve) => {
+        const from = fromEl.getBoundingClientRect();
+        const to = toEl.getBoundingClientRect();
+        const flyer = document.createElement("span");
+        flyer.className = "mr-fail-flyer mr-assign-task-flyer";
+        flyer.textContent = label;
+        const startW = Math.max(from.width * 0.9, 88);
+        const startH = Math.max(from.height * 0.75, 30);
+        flyer.style.left = `${from.left + (from.width - startW) / 2}px`;
+        flyer.style.top = `${from.top + (from.height - startH) / 2}px`;
+        flyer.style.width = `${startW}px`;
+        flyer.style.height = `${startH}px`;
+        document.body.appendChild(flyer);
+
+        flyer.getBoundingClientRect();
+        const dx = to.left + to.width / 2 - (from.left + from.width / 2);
+        const dy = to.top + to.height / 2 - (from.top + from.height / 2);
+        flyer.style.transform = `translate(${dx}px, ${dy}px) scale(0.92)`;
+        flyer.style.opacity = "0.95";
+
+        const fadeId = setTimeout(() => {
+          flyer.style.opacity = "0";
+          const doneId = setTimeout(() => {
+            flyer.remove();
+            resolve();
+          }, 160);
+          bag.push(doneId);
+        }, FLIGHT_MS);
+        bag.push(fadeId);
+      });
+    }
+
+    const timeoutEl = document.getElementById("mr-fail-timeout");
+
+    function setTimeoutLabel(text, mode) {
+      if (!timeoutEl) {
+        return;
+      }
+      timeoutEl.textContent = text;
+      timeoutEl.classList.remove("is-wait", "is-fail", "is-ok");
+      if (mode) {
+        timeoutEl.classList.add(mode);
+      }
+    }
+
     function reset() {
       clearBag(bag);
+      clearFlyers();
       master.classList.remove("is-active");
+      setTimeoutLabel("", null);
       pings.forEach((ping) => ping.classList.remove("is-live", "is-miss"));
       workers.forEach((worker) => {
-        worker.classList.remove("is-dead", "is-target", "is-running", "is-idle", "is-done");
+        worker.classList.remove("is-dead", "is-target", "is-running", "is-idle", "is-done", "is-waiting");
         const id = worker.dataset.failWorker;
         const task = worker.querySelector(".mr-fail-task");
         const note = worker.querySelector(".mr-fail-note");
         if (id === "0") {
-          worker.classList.add("is-running");
+          worker.classList.add("is-running", "has-replica");
           task.className = "mr-fail-task mr-split-f1";
           task.textContent = "map · split 0";
-          note.textContent = "local output";
+          note.textContent = "local map output";
         } else if (id === "1") {
-          worker.classList.add("is-idle");
+          worker.classList.add("is-idle", "has-replica");
           task.className = "mr-fail-task is-empty";
           task.textContent = "idle";
-          note.textContent = "standby";
+          note.textContent = "same bytes, free";
         } else {
           worker.classList.add("is-done");
+          worker.classList.remove("has-replica");
           task.className = "mr-fail-task mr-split-f2";
           task.textContent = "reduce · R0";
-          note.textContent = "in GFS";
+          note.textContent = "reduce out in GFS";
         }
       });
       status.textContent = "ready";
       framing.innerHTML =
-        "In-progress work resets to idle. Completed <strong>maps</strong> re-execute (output was on the dead disk). Completed <strong>reduces</strong> usually stay (output already in GFS).";
+        "Mechanism: timeout → mark failed → reassign (map output on the dead worker is lost; finished reduce in GFS stays). Evidence: Fig. 3 (c) recovers with only a small delay after mass worker death.";
       btn.disabled = false;
       btn.textContent = "Fail a worker";
     }
@@ -196,6 +250,7 @@
       btn.textContent = "Failing…";
       master.classList.add("is-active");
       status.textContent = "ping workers";
+      setTimeoutLabel("ping · expecting replies", "is-ok");
 
       for (let round = 0; round < 2; round += 1) {
         if (t !== token) {
@@ -205,49 +260,70 @@
           ping.classList.add("is-live");
           ping.classList.remove("is-miss");
         });
-        await wait(280, bag);
+        await wait(560, bag);
         pings.forEach((ping) => ping.classList.remove("is-live"));
-        await wait(180, bag);
+        await wait(360, bag);
       }
 
       if (t !== token) {
         return;
       }
-      status.textContent = "W0 missed pings";
-      pings[0].classList.add("is-miss");
-      await wait(500, bag);
-
       const failed = workers.find((w) => w.dataset.failWorker === "0");
       const standby = workers.find((w) => w.dataset.failWorker === "1");
-      failed.classList.remove("is-running");
-      failed.classList.add("is-dead");
-      failed.querySelector(".mr-fail-task").textContent = "unreachable";
-      failed.querySelector(".mr-fail-note").textContent = "tasks → idle";
+      status.textContent = "no reply from W0";
+      setTimeoutLabel("no reply from W0 · waiting…", "is-wait");
+      failed.classList.add("is-waiting");
+      pings[0].classList.add("is-miss");
       framing.textContent =
-        "Paper: completed maps on the failed machine are re-executed because intermediate output lived on its local disks.";
-      status.textContent = "reassign map · split 0";
-      await wait(700, bag);
+        "Silence is not failure yet. The master keeps waiting for a reply for a configured timeout.";
+      await wait(1600, bag);
+      if (t !== token) {
+        return;
+      }
+
+      setTimeoutLabel("still no reply · timeout reached", "is-wait");
+      status.textContent = "timeout…";
+      await wait(1400, bag);
+      if (t !== token) {
+        return;
+      }
+
+      failed.classList.remove("is-running", "is-waiting");
+      failed.classList.add("is-dead");
+      failed.querySelector(".mr-fail-task").textContent = "marked failed";
+      failed.querySelector(".mr-fail-note").textContent = "replica unreachable too";
+      setTimeoutLabel("marked failed after timeout", "is-fail");
+      framing.textContent =
+        "Only after long enough with no reply does the master mark W0 failed. Then it reassigns the task. W1 still has F1 · C1 locally.";
+      status.textContent = "master → W1 · task";
+      standby.classList.add("is-target");
+      await wait(900, bag);
 
       if (t !== token) {
         return;
       }
+      await flyTask(master, standby.querySelector(".mr-worker") || standby, "task");
+      if (t !== token) {
+        return;
+      }
+
       standby.classList.remove("is-idle");
-      standby.classList.add("is-target", "is-running");
+      standby.classList.add("is-running", "has-replica");
       const task = standby.querySelector(".mr-fail-task");
       task.className = "mr-fail-task mr-split-f1";
       task.textContent = "map · split 0";
-      standby.querySelector(".mr-fail-note").textContent = "re-execution";
-      await wait(900, bag);
+      standby.querySelector(".mr-fail-note").textContent = "local input · re-run";
+      await wait(1200, bag);
       standby.classList.remove("is-target");
 
       status.textContent = "reduce output kept";
       framing.innerHTML =
-        "W2’s finished reduce stays: its output is already in GFS. Fault tolerance here is <strong>re-execution</strong> of tasks.";
+        "Re-execution on W1’s replica. Paper Fig. 3 (a) vs (c): killing 200 workers adds a second input/shuffle bump, but Done stays near normal.";
       master.classList.remove("is-active");
       btn.disabled = false;
       btn.textContent = "Fail a worker";
       running = false;
-      await wait(900, bag);
+      await wait(1800, bag);
       if (t === token) {
         status.textContent = "ready";
       }
@@ -261,13 +337,18 @@
   (() => {
     const btn = document.getElementById("mr-master-fail-btn");
     const status = document.getElementById("mr-master-fail-status");
+    const framing = document.getElementById("mr-master-fail-framing");
     const node = document.getElementById("mr-master-fail-node");
     const ckpt = document.getElementById("mr-master-fail-ckpt");
     const outcome = document.getElementById("mr-master-fail-outcome");
     const state = document.getElementById("mr-master-fail-state");
+    const choices = outcome ? [...outcome.querySelectorAll(".mr-master-choice")] : [];
     if (!btn || !node) {
       return;
     }
+
+    const defaultFrame =
+      "Paper: failure is unlikely with one master, so the shipped system just aborts. Checkpoint restart is the obvious alternative; they describe it but do not rely on it.";
 
     let bag = [];
     let token = 0;
@@ -278,8 +359,12 @@
       node.classList.remove("is-dead", "is-active");
       ckpt.classList.remove("is-saved");
       outcome.classList.remove("is-shown");
+      choices.forEach((choice) => choice.classList.remove("is-lit", "is-dim"));
       if (state) {
         state.style.opacity = "1";
+      }
+      if (framing) {
+        framing.textContent = defaultFrame;
       }
       status.textContent = "ready";
       btn.disabled = false;
@@ -309,13 +394,33 @@
       if (state) {
         state.style.opacity = "0.25";
       }
-      await wait(700, bag);
+      await wait(600, bag);
+      if (t !== token) {
+        return;
+      }
       outcome.classList.add("is-shown");
-      status.textContent = "abort (paper default)";
+      status.textContent = "weigh choices";
+      if (framing) {
+        framing.textContent = "Several recoveries are imaginable. The paper names two; only one was the shipped default.";
+      }
+      await wait(900, bag);
+      if (t !== token) {
+        return;
+      }
+      choices.forEach((choice) => {
+        const preferred = choice.classList.contains("is-preferred");
+        choice.classList.toggle("is-lit", preferred);
+        choice.classList.toggle("is-dim", !preferred);
+      });
+      status.textContent = "prefer abort";
+      if (framing) {
+        framing.textContent =
+          "Google’s pick: abort. Master failure is rare enough that retrying the whole job is fine. Checkpoint restart stays on the table, unused.";
+      }
       btn.disabled = false;
       btn.textContent = "Kill master";
       running = false;
-      await wait(1000, bag);
+      await wait(1200, bag);
       if (t === token) {
         status.textContent = "ready";
       }
@@ -327,31 +432,133 @@
 
   // --- Task granularity ---
   (() => {
-    const input = document.getElementById("mr-gran-m");
-    const out = document.getElementById("mr-gran-m-out");
+    const mInput = document.getElementById("mr-gran-m");
+    const rInput = document.getElementById("mr-gran-r");
+    const mOut = document.getElementById("mr-gran-m-out");
+    const rOut = document.getElementById("mr-gran-r-out");
     const status = document.getElementById("mr-gran-status");
     const caption = document.getElementById("mr-gran-caption");
+    const framing = document.getElementById("mr-gran-framing");
+    const rSlots = document.getElementById("mr-gran-r-slots");
+    const rRow = document.getElementById("mr-gran-r-row");
+    const workersEl = document.getElementById("mr-gran-workers");
+    const mxrToggle = document.getElementById("mr-gran-mxr-toggle");
+    const mxrPanel = document.getElementById("mr-gran-mxr");
+    const mxrGrid = document.getElementById("mr-gran-mxr-grid");
+    const mxrCount = document.getElementById("mr-gran-mxr-count");
+    const sumEq = document.getElementById("mr-gran-sum-eq");
+    const prodEq = document.getElementById("mr-gran-prod-eq");
+    const bounds = [...document.querySelectorAll("#mr-gran-bounds .mr-gran-bound")];
     const workers = [...document.querySelectorAll("[data-gran-worker]")];
-    if (!input || workers.length === 0) {
+    if (!mInput || !rInput || workers.length === 0) {
       return;
     }
 
-    function render() {
-      const m = Number(input.value);
+    function showMxR() {
+      return Boolean(mxrToggle?.checked);
+    }
+
+    function renderWorkers(m) {
       const n = workers.length;
-      out.textContent = String(m);
       const per = Math.floor(m / n);
       const rem = m % n;
-      status.textContent = m >= n * 3 ? "M ≫ workers" : "M closer to workers";
       workers.forEach((worker, idx) => {
         const slots = worker.querySelector("[data-slots]");
         const count = per + (idx < rem ? 1 : 0);
-        slots.innerHTML = Array.from({ length: count }, () => '<span class="mr-gran-slot"></span>').join("");
+        slots.innerHTML = Array.from(
+          { length: count },
+          () => '<span class="mr-gran-slot" title="one map task"></span>'
+        ).join("");
       });
-      caption.textContent = `${m} maps · ${n} workers · ~${(m / n).toFixed(1)} tasks each. More tasks: better balance + cheaper recovery.`;
     }
 
-    input.addEventListener("input", render);
+    function renderRStrip(r) {
+      if (!rSlots) {
+        return;
+      }
+      rSlots.innerHTML = Array.from(
+        { length: r },
+        (_, i) => `<span class="mr-gran-r-slot">R${i}</span>`
+      ).join("");
+    }
+
+    function renderMxR(m, r) {
+      if (!mxrGrid) {
+        return;
+      }
+      const header = `<div class="mr-gran-mxr-row is-head"><span class="mr-gran-mxr-label">map</span>${Array.from(
+        { length: r },
+        (_, i) => `<span class="mr-gran-mxr-cell is-head">R${i}</span>`
+      ).join("")}</div>`;
+      const rows = Array.from({ length: m }, (_, mapIdx) => {
+        const cells = Array.from({ length: r }, (_, part) => {
+          // Deterministic “emptiness”: sparse when R grows relative to a tiny key set.
+          const empty = (mapIdx * 3 + part * 5) % Math.max(2, Math.ceil(r / 2) + 1) === 0 && r > 2;
+          return `<span class="mr-gran-mxr-cell${empty ? " is-empty" : ""}" title="map ${mapIdx} → partition ${part}"></span>`;
+        }).join("");
+        return `<div class="mr-gran-mxr-row"><span class="mr-gran-mxr-label">m${mapIdx}</span>${cells}</div>`;
+      }).join("");
+      mxrGrid.innerHTML = header + rows;
+      mxrGrid.style.setProperty("--mr-gran-r", String(r));
+      if (mxrCount) {
+        mxrCount.textContent = `${m} × ${r} = ${m * r}`;
+      }
+    }
+
+    function render() {
+      const m = Number(mInput.value);
+      const r = Number(rInput.value);
+      const n = workers.length;
+      const mxr = showMxR();
+      const sum = m + r;
+      const prod = m * r;
+
+      mOut.textContent = String(m);
+      rOut.textContent = String(r);
+      if (sumEq) {
+        sumEq.textContent = `${m} + ${r} = ${sum}`;
+      }
+      if (prodEq) {
+        prodEq.textContent = `${m} × ${r} = ${prod}`;
+      }
+      bounds.forEach((bound) => {
+        const isProd = bound.dataset.bound === "prod";
+        bound.classList.toggle("is-active", mxr ? isProd : !isProd);
+      });
+      status.textContent = mxr ? `O(M · R) = ${prod}` : `O(M + R) = ${sum}`;
+
+      if (workersEl) {
+        workersEl.classList.toggle("is-hidden", mxr);
+      }
+      if (rRow) {
+        rRow.classList.toggle("is-hidden", mxr);
+      }
+      if (mxrPanel) {
+        mxrPanel.classList.toggle("is-hidden", !mxr);
+      }
+
+      renderWorkers(m);
+      renderRStrip(r);
+      const loadBalanceFrame =
+        "Prefer M, R ≫ workers: each worker runs many tasks, which improves dynamic load balancing and speeds recovery when a worker fails. Its finished map tasks can be spread across the other machines. <strong>O(M · R)</strong> still holds because every map writes R intermediate files (often empty); <strong>O(M + R)</strong> is the scheduling bound.";
+
+      if (mxr) {
+        renderMxR(m, r);
+        caption.textContent = `M · R = ${prod}: each of ${m} maps writes ${r} intermediate files (one per partition). Empty files still count.`;
+        if (framing) {
+          framing.innerHTML = loadBalanceFrame;
+        }
+      } else {
+        caption.textContent = `Why M · R: each of ${m} map tasks writes ${r} intermediate files (one per reduce partition). Many of those files can be empty.`;
+        if (framing) {
+          framing.innerHTML = loadBalanceFrame;
+        }
+      }
+    }
+
+    mInput.addEventListener("input", render);
+    rInput.addEventListener("input", render);
+    mxrToggle?.addEventListener("change", render);
     render();
   })();
 
@@ -389,7 +596,7 @@
       barFast.style.width = "0%";
       status.textContent = "ready";
       framing.innerHTML =
-        "Task completes when <strong>either</strong> primary or backup finishes. Paper: sort took 44% longer with backup tasks disabled.";
+        "Mechanism: near the end, run a second copy; first finish wins. Evidence: (b) keeps a long straggler tail that (a) cuts short (~44% longer without backups).";
       btn.disabled = false;
       btn.textContent = "Run backup";
     }
@@ -450,7 +657,7 @@
       primaryTask.textContent = "map 4 · done (backup)";
       status.textContent = "backup finished first";
       framing.innerHTML =
-        "Primary can be ignored. Paper reports large jobs finish much faster with this mechanism (sort: <strong>44%</strong> slower without it).";
+        "Primary can be ignored. Paper Fig. 3 (a) vs (b): without backups the output tail drags Done out (~<strong>44%</strong> longer on this sort).";
       btn.disabled = false;
       btn.textContent = "Run backup";
       running = false;
@@ -462,5 +669,141 @@
 
     btn.addEventListener("click", run);
     reset();
+  })();
+
+  // --- Time complexity ---
+  (() => {
+    const btn = document.getElementById("mr-time-btn");
+    const status = document.getElementById("mr-time-status");
+    const framing = document.getElementById("mr-time-framing");
+    const phases = [...document.querySelectorAll("[data-time-phase]")];
+    if (!btn || phases.length === 0) {
+      return;
+    }
+
+    const steps = [
+      {
+        phase: "map",
+        status: "map · parallel compute",
+        frame:
+          "Map work scales with input size. With P workers, wall-clock is roughly that work over P, helped by locality.",
+      },
+      {
+        phase: "shuffle",
+        status: "shuffle · move bytes",
+        frame:
+          "Shuffle moves intermediate data to reduce tasks. This phase is often network-bound and limits perfect speedup.",
+      },
+      {
+        phase: "reduce",
+        status: "reduce · sort then combine",
+        frame:
+          "Each reduce task sorts its partition then runs reduce per key. Parallel across tasks; local sort is often n log n in partition size.",
+      },
+      {
+        phase: null,
+        status: "tail + stragglers",
+        frame:
+          "Ideal: T ≈ Tmap/P + Tshuffle + Treduce/P′. Real jobs pay for imbalance and stragglers; backup tasks cut that tail.",
+      },
+    ];
+
+    const defaultFrame =
+      "Say the dominant costs out loud: input-sized map work, intermediate shuffle bytes, per-partition sort + reduce. Parallelism helps the first and last; the network and the slowest task set the floor.";
+
+    let bag = [];
+    let token = 0;
+    let running = false;
+
+    function reset() {
+      clearBag(bag);
+      phases.forEach((phase) => phase.classList.remove("is-active", "is-dim"));
+      status.textContent = "ready";
+      framing.textContent = defaultFrame;
+      btn.disabled = false;
+      btn.textContent = "Walk phases";
+    }
+
+    async function run() {
+      if (running) {
+        return;
+      }
+      running = true;
+      const t = ++token;
+      reset();
+      btn.disabled = true;
+      btn.textContent = "Walking…";
+
+      for (const step of steps) {
+        if (t !== token) {
+          return;
+        }
+        phases.forEach((phase) => {
+          const match = step.phase != null && phase.dataset.timePhase === step.phase;
+          phase.classList.toggle("is-active", match);
+          phase.classList.toggle("is-dim", step.phase != null && !match);
+        });
+        status.textContent = step.status;
+        framing.textContent = step.frame;
+        await wait(1200, bag);
+      }
+
+      if (t !== token) {
+        return;
+      }
+      phases.forEach((phase) => phase.classList.remove("is-dim"));
+      phases.forEach((phase) => phase.classList.add("is-active"));
+      btn.disabled = false;
+      btn.textContent = "Walk phases";
+      running = false;
+      await wait(900, bag);
+      if (t === token) {
+        status.textContent = "ready";
+      }
+    }
+
+    btn.addEventListener("click", run);
+    reset();
+  })();
+
+  // --- Correctness ---
+  (() => {
+    const status = document.getElementById("mr-correct-status");
+    const framing = document.getElementById("mr-correct-framing");
+    const steps = [...document.querySelectorAll("#mr-correct-viz .mr-correct-step")];
+    const panels = [...document.querySelectorAll("[data-correct-panel]")];
+    if (steps.length === 0 || panels.length === 0) {
+      return;
+    }
+
+    const frames = [
+      "Stable <code>hash(k) mod R</code> sends every apple to one reduce task so the values can meet.",
+      "<strong>Reduce starts only after every map finishes</strong>, so each reduce call gets the full value list.",
+      "Timeout → mark failed → re-exec lost maps; finished reduce outputs in GFS are kept.",
+      "Atomic rename: first finished task commits; a duplicate in-flight write is ignored.",
+    ];
+
+    function select(index) {
+      const i = Math.max(0, Math.min(steps.length - 1, Number(index)));
+      steps.forEach((step, idx) => {
+        const on = idx === i;
+        step.classList.toggle("is-active", on);
+        step.setAttribute("aria-selected", on ? "true" : "false");
+      });
+      panels.forEach((panel) => {
+        panel.classList.toggle("is-active", Number(panel.dataset.correctPanel) === i);
+      });
+      if (status) {
+        status.textContent = `claim ${i + 1}`;
+      }
+      if (framing) {
+        framing.innerHTML = frames[i];
+      }
+    }
+
+    steps.forEach((step) => {
+      step.addEventListener("click", () => select(step.dataset.correct));
+    });
+    select(0);
   })();
 })();

@@ -1053,7 +1053,7 @@ print(total)  # 55</code></pre>
           <div class="concept-slide mr-exec-slide">
             <div>
               <p class="concept-heading">A straddling split costs bandwidth</p>
-              <p class="naive-note">Split 1 is 35 MB, but only 29 MB live on C1. Schedule the map where most of the split already is — then fetch the remaining 6 MB over the network.</p>
+              <p class="naive-note">Split 1 is 35 MB, but only 29 MB live on C1. Schedule the map where most of the split already is, then fetch the remaining 6 MB. That network tail is real, but almost always negligible next to local disk and compute.</p>
               <div class="mr-assign-controls">
                 <button type="button" class="mr-assign-btn" id="mr-span-btn">Fetch remote tail</button>
                 <span class="mr-step-tag" id="mr-span-status">ready</span>
@@ -1163,10 +1163,10 @@ print(total)  # 55</code></pre>
             </div>
 
             <p class="mr-assign-callout is-hidden" id="mr-span-callout" aria-live="polite">
-              6 MB of a 35 MB split crossed the network — bandwidth that perfect chunk/split alignment would have avoided.
+              6 MB of a 35 MB split crossed the network. Perfect alignment would avoid it, but that cost is almost always negligible.
             </p>
 
-            <p class="framing">Locality is “most bytes already here,” not “zero network.” A split that spans chunks pays for the tail.</p>
+            <p class="framing">Locality is “most bytes already here,” not “zero network.” A straddling split pays for the remote tail, and that bandwidth hit is almost always negligible.</p>
           </div>
         </section>
 
@@ -1313,17 +1313,19 @@ print(total)  # 55</code></pre>
                   <input id="mr-shuffle-r" type="range" min="1" max="3" step="1" value="3" />
                   <output id="mr-shuffle-r-out" for="mr-shuffle-r">3</output>
                 </div>
-                <fieldset class="mr-shuffle-hash-set">
-                  <legend class="map-label">Hashes</legend>
-                  <label class="mr-shuffle-choice">
-                    <input type="radio" name="mr-shuffle-hash" value="distinct" checked />
-                    Distinct remainders
-                  </label>
-                  <label class="mr-shuffle-choice">
-                    <input type="radio" name="mr-shuffle-hash" value="collision" />
-                    One collision
-                  </label>
-                </fieldset>
+                <div class="mr-shuffle-hash-set" role="radiogroup" aria-labelledby="mr-shuffle-hash-label">
+                  <span class="map-label" id="mr-shuffle-hash-label">Hashes</span>
+                  <div class="mr-shuffle-hash-choices">
+                    <label class="mr-shuffle-choice">
+                      <input type="radio" name="mr-shuffle-hash" value="distinct" checked />
+                      Distinct remainders
+                    </label>
+                    <label class="mr-shuffle-choice">
+                      <input type="radio" name="mr-shuffle-hash" value="collision" />
+                      One collision
+                    </label>
+                  </div>
+                </div>
                 <div class="mr-assign-controls">
                   <button type="button" class="mr-assign-btn" id="mr-shuffle-btn">Shuffle</button>
                   <span class="mr-step-tag" id="mr-shuffle-status">ready</span>
@@ -1536,40 +1538,55 @@ print(total)  # 55</code></pre>
           <div class="concept-slide mr-exec-slide">
             <div>
               <p class="concept-heading">Worker failure</p>
-              <p class="naive-note">Master pings workers. No reply → worker is dead; its tasks go idle again.</p>
+              <p class="naive-note">Master pings workers. If there is <strong>no reply for long enough</strong>, mark the worker failed and reschedule its tasks.</p>
               <div class="mr-assign-controls">
                 <button type="button" class="mr-assign-btn" id="mr-worker-fail-btn">Fail a worker</button>
                 <span class="mr-step-tag" id="mr-worker-fail-status">ready</span>
               </div>
             </div>
 
-            <div class="mr-fail-viz" id="mr-fail-viz" role="img" aria-label="Master pings workers. One worker fails; its map task is reassigned. Completed maps must re-run because output was local; completed reduces can stay.">
-              <div class="mr-oval mr-master" id="mr-fail-master">Master</div>
-              <div class="mr-fail-ping-row" aria-hidden="true">
-                <span class="mr-fail-ping" data-ping="0"></span>
-                <span class="mr-fail-ping" data-ping="1"></span>
-                <span class="mr-fail-ping" data-ping="2"></span>
+            <div class="mr-fail-layout">
+              <div class="mr-fail-viz" id="mr-fail-viz" role="img" aria-label="W0 and W1 both store a replica of split 0. Master pings workers. W0 stops replying; after a timeout it is marked failed and the map is reassigned to W1.">
+                <p class="mr-fail-shared">Same input lives on W0 and W1: <span class="mr-fail-replica-inline">F1 · C1 replica</span></p>
+                <div class="mr-oval mr-master" id="mr-fail-master">Master</div>
+                <p class="mr-fail-timeout" id="mr-fail-timeout" aria-live="polite"></p>
+                <div class="mr-fail-ping-row" aria-hidden="true">
+                  <span class="mr-fail-ping" data-ping="0"></span>
+                  <span class="mr-fail-ping" data-ping="1"></span>
+                  <span class="mr-fail-ping" data-ping="2"></span>
+                </div>
+                <div class="mr-fail-workers">
+                  <div class="mr-fail-worker is-running has-replica" data-fail-worker="0">
+                    <span class="mr-oval mr-worker">W0</span>
+                    <span class="mr-fail-replica">F1 · C1 replica</span>
+                    <span class="mr-fail-task mr-split-f1">map · split 0</span>
+                    <span class="mr-fail-note">local map output</span>
+                  </div>
+                  <div class="mr-fail-worker is-idle has-replica" data-fail-worker="1">
+                    <span class="mr-oval mr-worker">W1</span>
+                    <span class="mr-fail-replica">F1 · C1 replica</span>
+                    <span class="mr-fail-task is-empty">idle</span>
+                    <span class="mr-fail-note">same bytes, free</span>
+                  </div>
+                  <div class="mr-fail-worker is-done" data-fail-worker="2">
+                    <span class="mr-oval mr-worker">W2</span>
+                    <span class="mr-fail-replica is-other">no split-0 copy</span>
+                    <span class="mr-fail-task mr-split-f2">reduce · R0</span>
+                    <span class="mr-fail-note">reduce out in GFS</span>
+                  </div>
+                </div>
               </div>
-              <div class="mr-fail-workers">
-                <div class="mr-fail-worker is-running" data-fail-worker="0">
-                  <span class="mr-oval mr-worker">W0</span>
-                  <span class="mr-fail-task mr-split-f1">map · split 0</span>
-                  <span class="mr-fail-note">local output</span>
-                </div>
-                <div class="mr-fail-worker is-idle" data-fail-worker="1">
-                  <span class="mr-oval mr-worker">W1</span>
-                  <span class="mr-fail-task is-empty">idle</span>
-                  <span class="mr-fail-note">standby</span>
-                </div>
-                <div class="mr-fail-worker is-done" data-fail-worker="2">
-                  <span class="mr-oval mr-worker">W2</span>
-                  <span class="mr-fail-task mr-split-f2">reduce · R0</span>
-                  <span class="mr-fail-note">in GFS</span>
-                </div>
-              </div>
+
+              <figure class="mr-paper-fig">
+                <img src="assets/mr-sort-ac.png" alt="Paper sort rates: (a) normal execution versus (c) 200 tasks killed. Both finish near the same Done line; (c) shows a second input and shuffle bump from re-execution." />
+                <figcaption>
+                  <span class="mr-paper-fig-pair">Paper Fig. 3 · (a) vs (c)</span>
+                  Kill 200 workers mid-job: a second input/shuffle bump as maps re-run. Done stays near normal (~900s vs ~850s).
+                </figcaption>
+              </figure>
             </div>
 
-            <p class="framing" id="mr-worker-fail-framing">In-progress work resets to idle. Completed <strong>maps</strong> re-execute (output was on the dead disk). Completed <strong>reduces</strong> usually stay (output already in GFS).</p>
+            <p class="framing" id="mr-worker-fail-framing">Mechanism: timeout → mark failed → reassign (map output on the dead worker is lost; finished reduce in GFS stays). Evidence: (c) recovers with only a small delay after mass worker death.</p>
           </div>
         </section>
 
@@ -1577,14 +1594,14 @@ print(total)  # 55</code></pre>
           <div class="concept-slide mr-exec-slide">
             <div>
               <p class="concept-heading">Master failure</p>
-              <p class="naive-note">One master owns the queue and assignments. Paper: failure is unlikely.</p>
+              <p class="naive-note">One master owns the queue and assignments. When it dies, which recovery story do you pick?</p>
               <div class="mr-assign-controls">
                 <button type="button" class="mr-assign-btn" id="mr-master-fail-btn">Kill master</button>
                 <span class="mr-step-tag" id="mr-master-fail-status">ready</span>
               </div>
             </div>
 
-            <div class="mr-master-fail-viz" id="mr-master-fail-viz" role="img" aria-label="Master checkpoints state, then dies. Paper implementation aborts the job; clients can retry. Checkpoint restart is possible in principle.">
+            <div class="mr-master-fail-viz" id="mr-master-fail-viz" role="img" aria-label="Master can checkpoint, then dies. Several recovery choices; Google’s implementation prefers abort.">
               <div class="mr-master-fail-col">
                 <div class="mr-oval mr-master" id="mr-master-fail-node">Master</div>
                 <div class="mr-master-fail-state" id="mr-master-fail-state">
@@ -1595,19 +1612,44 @@ print(total)  # 55</code></pre>
                 <div class="mr-master-fail-ckpt" id="mr-master-fail-ckpt">checkpoint</div>
               </div>
               <span class="mr-paper-flow-arrow" aria-hidden="true">→</span>
-              <div class="mr-master-fail-outcome" id="mr-master-fail-outcome">
-                <div class="mr-paper-card">
-                  <p class="mr-paper-card-label">Paper’s shipped choice</p>
-                  <p class="mr-paper-card-body">Abort the MapReduce. Client can retry the whole job.</p>
+              <div class="mr-master-fail-choices" id="mr-master-fail-outcome">
+                <p class="mr-master-fail-choices-label">Recovery choices</p>
+                <div class="mr-master-choice is-preferred" data-choice="abort">
+                  <span class="mr-master-choice-rank">1</span>
+                  <div class="mr-master-choice-body">
+                    <p class="mr-master-choice-title">Abort the job</p>
+                    <p class="mr-master-choice-lead">Kill the MapReduce. Client notices and can retry from scratch.</p>
+                  </div>
+                  <span class="mr-master-choice-tag">Google’s pick</span>
                 </div>
-                <div class="mr-paper-card is-soft">
-                  <p class="mr-paper-card-label">Also described</p>
-                  <p class="mr-paper-card-body">Periodic checkpoints → start a new master from the last snapshot.</p>
+                <div class="mr-master-choice" data-choice="checkpoint">
+                  <span class="mr-master-choice-rank">2</span>
+                  <div class="mr-master-choice-body">
+                    <p class="mr-master-choice-title">Restart from checkpoint</p>
+                    <p class="mr-master-choice-lead">Periodic snapshots of master state. New master resumes from the last one.</p>
+                  </div>
+                  <span class="mr-master-choice-tag">Described · easy</span>
+                </div>
+                <div class="mr-master-choice is-soft" data-choice="continue">
+                  <span class="mr-master-choice-rank">3</span>
+                  <div class="mr-master-choice-body">
+                    <p class="mr-master-choice-title">Keep going without a master</p>
+                    <p class="mr-master-choice-lead">Workers still run, but nobody owns the queue or assignments.</p>
+                  </div>
+                  <span class="mr-master-choice-tag">Not viable</span>
+                </div>
+                <div class="mr-master-choice is-soft" data-choice="replicate">
+                  <span class="mr-master-choice-rank">4</span>
+                  <div class="mr-master-choice-body">
+                    <p class="mr-master-choice-title">Hot-standby master</p>
+                    <p class="mr-master-choice-lead">Replicate the master continuously so failover is instant.</p>
+                  </div>
+                  <span class="mr-master-choice-tag">Out of scope</span>
                 </div>
               </div>
             </div>
 
-            <p class="framing">Workers are replaceable. Without the master (or a checkpoint), coordination is gone.</p>
+            <p class="framing" id="mr-master-fail-framing">Paper: failure is unlikely with one master, so the shipped system just aborts. Checkpoint restart is the obvious alternative; they describe it but do not rely on it.</p>
           </div>
         </section>
 
@@ -1615,36 +1657,77 @@ print(total)  # 55</code></pre>
           <div class="concept-slide mr-exec-slide">
             <div>
               <p class="concept-heading">Task granularity</p>
-              <p class="naive-note">Paper: M and R should be much larger than the number of workers.</p>
-              <div class="mr-assign-controls">
+              <p class="naive-note"><strong>M</strong> = map tasks. <strong>R</strong> = reduce tasks / partitions. Paper bound: scheduling <strong>O(M + R)</strong>, master state <strong>O(M · R)</strong>.</p>
+              <div class="mr-shuffle-controls mr-gran-controls">
                 <div class="slider-row mr-gran-row">
-                  <label class="map-label" for="mr-gran-m">M map tasks</label>
-                  <input id="mr-gran-m" type="range" min="3" max="24" step="3" value="12" />
-                  <output id="mr-gran-m-out" for="mr-gran-m">12</output>
+                  <label class="map-label" for="mr-gran-m">M</label>
+                  <input id="mr-gran-m" type="range" min="3" max="18" step="3" value="9" />
+                  <output id="mr-gran-m-out" for="mr-gran-m">9</output>
                 </div>
-                <span class="mr-step-tag" id="mr-gran-status">M ≫ workers</span>
+                <div class="slider-row mr-gran-row">
+                  <label class="map-label" for="mr-gran-r">R</label>
+                  <input id="mr-gran-r" type="range" min="1" max="8" step="1" value="4" />
+                  <output id="mr-gran-r-out" for="mr-gran-r">4</output>
+                </div>
+                <label class="mr-gran-toggle">
+                  <input type="checkbox" id="mr-gran-mxr-toggle" />
+                  <span class="mr-gran-toggle-full">Show O(M · R) table</span>
+                  <span class="mr-gran-toggle-short">O(M · R)</span>
+                </label>
+                <span class="mr-step-tag" id="mr-gran-status">O(M + R)</span>
               </div>
             </div>
 
-            <div class="mr-gran-viz" id="mr-gran-viz" role="img" aria-label="Three workers sharing many small map tasks. Moving the slider changes how many tasks each worker holds.">
+            <div class="mr-gran-viz" id="mr-gran-viz" role="img" aria-label="Task granularity with O of M plus R scheduling and O of M times R master state.">
+              <div class="mr-gran-bounds" id="mr-gran-bounds">
+                <div class="mr-gran-bound is-active" data-bound="sum">
+                  <span class="mr-gran-bound-big">O(M + R)</span>
+                  <span class="mr-gran-bound-eq" id="mr-gran-sum-eq">9 + 4 = 13</span>
+                  <span class="mr-gran-bound-lead">scheduling decisions · one assign per map task and per reduce task</span>
+                </div>
+                <div class="mr-gran-bound" data-bound="prod">
+                  <span class="mr-gran-bound-big">O(M · R)</span>
+                  <span class="mr-gran-bound-eq" id="mr-gran-prod-eq">9 × 4 = 36</span>
+                  <span class="mr-gran-bound-lead">master memory · location of each map’s file for each reduce partition</span>
+                </div>
+              </div>
+
               <div class="mr-gran-workers" id="mr-gran-workers">
                 <div class="mr-gran-worker" data-gran-worker="0">
                   <span class="mr-oval mr-worker">W0</span>
+                  <span class="mr-gran-phase">maps from M</span>
                   <div class="mr-gran-slots" data-slots></div>
                 </div>
                 <div class="mr-gran-worker" data-gran-worker="1">
                   <span class="mr-oval mr-worker">W1</span>
+                  <span class="mr-gran-phase">maps from M</span>
                   <div class="mr-gran-slots" data-slots></div>
                 </div>
                 <div class="mr-gran-worker" data-gran-worker="2">
                   <span class="mr-oval mr-worker">W2</span>
+                  <span class="mr-gran-phase">maps from M</span>
                   <div class="mr-gran-slots" data-slots></div>
                 </div>
               </div>
-              <p class="mr-gran-caption" id="mr-gran-caption">12 maps · 3 workers · ~4 tasks each. Failure spreads restarts. Load balances dynamically.</p>
+
+              <div class="mr-gran-r-row" id="mr-gran-r-row">
+                <span class="mr-gran-phase">R reduce partitions</span>
+                <div class="mr-gran-r-slots" id="mr-gran-r-slots"></div>
+              </div>
+
+              <div class="mr-gran-mxr is-hidden" id="mr-gran-mxr">
+                <div class="mr-gran-mxr-head">
+                  <span class="mr-gran-phase">O(M · R) intermediate locations</span>
+                  <span class="mr-step-tag" id="mr-gran-mxr-count">9 × 4 = 36</span>
+                </div>
+                <p class="mr-gran-mxr-note">One row = one map task. That map still produces R intermediate files, one per partition. Gray cells are empty files; they still take a slot in the O(M · R) table.</p>
+                <div class="mr-gran-mxr-grid" id="mr-gran-mxr-grid"></div>
+              </div>
+
+              <p class="mr-gran-caption" id="mr-gran-caption">Why M · R: each of the M map tasks writes R intermediate files (one per reduce partition). Many of those files can be empty.</p>
             </div>
 
-            <p class="framing">Practice in the paper: map inputs ~16-64 MB (fits locality), R a small multiple of workers. Example: M=200,000 · R=5,000 · ~2,000 workers.</p>
+            <p class="framing" id="mr-gran-framing">Prefer M, R ≫ workers: each worker runs many tasks, which improves dynamic load balancing and speeds recovery when a worker fails. Its finished map tasks can be spread across the other machines. <strong>O(M · R)</strong> still holds because every map writes R intermediate files (often empty); <strong>O(M + R)</strong> is the scheduling bound.</p>
           </div>
         </section>
 
@@ -1659,29 +1742,282 @@ print(total)  # 55</code></pre>
               </div>
             </div>
 
-            <div class="mr-backup-viz" id="mr-backup-viz" role="img" aria-label="Most tasks finished. One straggler remains. A backup starts on another worker; first completion wins.">
-              <div class="mr-backup-phase">
-                <div class="mr-backup-task is-done">map 0</div>
-                <div class="mr-backup-task is-done">map 1</div>
-                <div class="mr-backup-task is-done">map 2</div>
-                <div class="mr-backup-task is-done">map 3</div>
-                <div class="mr-backup-task is-straggle" id="mr-backup-primary">map 4 · slow</div>
-              </div>
-              <div class="mr-backup-workers">
-                <div class="mr-backup-worker is-straggle" id="mr-backup-w-slow">
-                  <span class="mr-oval mr-worker">W-slow</span>
-                  <div class="mr-backup-bar"><span id="mr-backup-bar-slow"></span></div>
-                  <span class="mr-backup-tag">bad disk · 1 MB/s</span>
+            <div class="mr-backup-layout">
+              <div class="mr-backup-viz" id="mr-backup-viz" role="img" aria-label="Most tasks finished. One straggler remains. A backup starts on another worker; first completion wins.">
+                <div class="mr-backup-phase">
+                  <div class="mr-backup-task is-done">map 0</div>
+                  <div class="mr-backup-task is-done">map 1</div>
+                  <div class="mr-backup-task is-done">map 2</div>
+                  <div class="mr-backup-task is-done">map 3</div>
+                  <div class="mr-backup-task is-straggle" id="mr-backup-primary">map 4 · slow</div>
                 </div>
-                <div class="mr-backup-worker is-idle" id="mr-backup-w-fast">
-                  <span class="mr-oval mr-worker">W-fast</span>
-                  <div class="mr-backup-bar"><span id="mr-backup-bar-fast"></span></div>
-                  <span class="mr-backup-tag">backup copy</span>
+                <div class="mr-backup-workers">
+                  <div class="mr-backup-worker is-straggle" id="mr-backup-w-slow">
+                    <span class="mr-oval mr-worker">W-slow</span>
+                    <div class="mr-backup-bar"><span id="mr-backup-bar-slow"></span></div>
+                    <span class="mr-backup-tag">bad disk · 1 MB/s</span>
+                  </div>
+                  <div class="mr-backup-worker is-idle" id="mr-backup-w-fast">
+                    <span class="mr-oval mr-worker">W-fast</span>
+                    <div class="mr-backup-bar"><span id="mr-backup-bar-fast"></span></div>
+                    <span class="mr-backup-tag">backup copy</span>
+                  </div>
+                </div>
+              </div>
+
+              <figure class="mr-paper-fig">
+                <img src="assets/mr-sort-ab.png" alt="Paper sort rates: (a) normal execution with backup tasks versus (b) no backup tasks. Without backups, output has a long low-rate tail and Done moves much later." />
+                <figcaption>
+                  <span class="mr-paper-fig-pair">Paper Fig. 3 · (a) vs (b)</span>
+                  Same early input/shuffle; without backups the output tail drags Done out (~44% longer on this sort).
+                </figcaption>
+              </figure>
+            </div>
+
+            <p class="framing" id="mr-backup-framing">Mechanism: near the end, run a second copy; first finish wins. Evidence: (b) keeps a long straggler tail that (a) cuts short.</p>
+          </div>
+        </section>
+
+        <section id="mr-time-slide">
+          <div class="concept-slide mr-exec-slide">
+            <div>
+              <p class="concept-heading">Time complexity</p>
+              <p class="naive-note">Not one big-O for “the whole job.” Wall-clock time is the sum of phases, each parallelized across workers.</p>
+              <div class="mr-assign-controls">
+                <button type="button" class="mr-assign-btn" id="mr-time-btn">Walk phases</button>
+                <span class="mr-step-tag" id="mr-time-status">ready</span>
+              </div>
+            </div>
+
+            <div class="mr-complex-viz" id="mr-time-viz" role="img" aria-label="Map, shuffle, and reduce phases with parallel and serial costs.">
+              <div class="mr-time-formula" id="mr-time-formula">
+                <code>T ≈ T<sub>map</sub>/P + T<sub>shuffle</sub> + T<sub>reduce</sub>/P′</code>
+              </div>
+              <div class="mr-time-phases">
+                <div class="mr-time-phase" data-time-phase="map">
+                  <span class="mr-time-phase-name">Map</span>
+                  <div class="mr-time-bar"><span style="--fill: 0.72"></span></div>
+                  <p class="mr-time-phase-lead">Work proportional to input size. Parallel across ~P workers doing map tasks. Locality cuts network in this phase.</p>
+                </div>
+                <div class="mr-time-phase" data-time-phase="shuffle">
+                  <span class="mr-time-phase-name">Shuffle</span>
+                  <div class="mr-time-bar is-net"><span style="--fill: 0.55"></span></div>
+                  <p class="mr-time-phase-lead">Move intermediate data to reduce tasks. Often network-bound. Can overlap fetching with late maps; reduce logic still waits for a full partition.</p>
+                </div>
+                <div class="mr-time-phase" data-time-phase="reduce">
+                  <span class="mr-time-phase-name">Reduce</span>
+                  <div class="mr-time-bar is-reduce"><span style="--fill: 0.48"></span></div>
+                  <p class="mr-time-phase-lead">Per partition: sort/group then reduce per key. Parallel across reduce tasks (≤ workers in flight). Local sort is often ~n log n in partition size.</p>
+                </div>
+              </div>
+              <div class="mr-time-caveats">
+                <div class="mr-paper-card">
+                  <p class="mr-paper-card-label">Ideal</p>
+                  <p class="mr-paper-card-body">More workers → shorter map/reduce compute if work divides evenly.</p>
+                </div>
+                <div class="mr-paper-card is-soft">
+                  <p class="mr-paper-card-label">Real limits</p>
+                  <p class="mr-paper-card-body">Shuffle volume, stragglers, and imbalance dominate the tail. Backup tasks attack that tail.</p>
                 </div>
               </div>
             </div>
 
-            <p class="framing" id="mr-backup-framing">Task completes when <strong>either</strong> primary or backup finishes. Paper: sort took 44% longer with backup tasks disabled.</p>
+            <p class="framing" id="mr-time-framing">Say the dominant costs out loud: input-sized map work, intermediate shuffle bytes, per-partition sort + reduce. Parallelism helps the first and last; the network and the slowest task set the floor.</p>
+          </div>
+        </section>
+
+        <section id="mr-space-slide">
+          <div class="concept-slide mr-exec-slide">
+            <div>
+              <p class="concept-heading">Space complexity</p>
+              <p class="naive-note">Space shows up in four places: worker disks, the shuffle, the master’s metadata, and the final output.</p>
+            </div>
+
+            <div class="mr-space-viz" role="img" aria-label="Four space buckets for MapReduce: intermediate data, master metadata, sort buffers, and output files.">
+              <div class="mr-space-card">
+                <span class="mr-space-tag">Workers · disk</span>
+                <p class="mr-space-big">~ size of map output</p>
+                <p class="mr-space-lead">Each map writes R intermediate files. Total intermediate data is often larger than the final answer (word count emits many ones).</p>
+              </div>
+              <div class="mr-space-card is-accent">
+                <span class="mr-space-tag">Master · memory</span>
+                <p class="mr-space-big">O(M · R)</p>
+                <p class="mr-space-lead">Location/size for every map×partition file. Tiny constant (~1 byte per pair). Scheduling bookkeeping is only O(M + R).</p>
+              </div>
+              <div class="mr-space-card">
+                <span class="mr-space-tag">Reduce worker · RAM/disk</span>
+                <p class="mr-space-big">one partition</p>
+                <p class="mr-space-lead">A reduce task gathers and sorts its bucket. Peak space tracks that partition’s intermediate size, not the whole job.</p>
+              </div>
+              <div class="mr-space-card">
+                <span class="mr-space-tag">Output</span>
+                <p class="mr-space-big">R files</p>
+                <p class="mr-space-lead">One committed output file per reduce task. Final footprint is the reduced result, not the intermediate fan-out.</p>
+              </div>
+            </div>
+
+            <p class="framing">Do not confuse master metadata O(M · R) with intermediate data volume. The first is small and fixed-shape; the second is the real storage cost of the shuffle.</p>
+          </div>
+        </section>
+
+        <section id="mr-correct-slide">
+          <div class="concept-slide mr-exec-slide">
+            <div>
+              <p class="concept-heading">Correctness</p>
+              <p class="naive-note">Select an invariant. Right side: what breaks without it, versus what holds with it.</p>
+              <span class="mr-step-tag" id="mr-correct-status">claim 1</span>
+            </div>
+
+            <div class="mr-correct-layout" id="mr-correct-viz">
+              <div class="mr-correct-claims" role="tablist" aria-label="Correctness invariants">
+                <button type="button" class="mr-correct-step is-active" role="tab" aria-selected="true" data-correct="0">
+                  <span class="mr-correct-num">1</span>
+                  <span class="mr-correct-title">Same key → same partition</span>
+                </button>
+                <button type="button" class="mr-correct-step" role="tab" aria-selected="false" data-correct="1">
+                  <span class="mr-correct-num">2</span>
+                  <span class="mr-correct-title">Reduce sees all values</span>
+                </button>
+                <button type="button" class="mr-correct-step" role="tab" aria-selected="false" data-correct="2">
+                  <span class="mr-correct-num">3</span>
+                  <span class="mr-correct-title">Failures re-exec safely</span>
+                </button>
+                <button type="button" class="mr-correct-step" role="tab" aria-selected="false" data-correct="3">
+                  <span class="mr-correct-num">4</span>
+                  <span class="mr-correct-title">Commit is atomic</span>
+                </button>
+              </div>
+
+              <div class="mr-correct-panels" id="mr-correct-panels">
+                <div class="mr-correct-panel is-active" data-correct-panel="0">
+                  <div class="mr-correct-pair">
+                    <div class="mr-correct-case is-bad">
+                      <p class="mr-correct-case-label">Broken</p>
+                      <div class="mr-correct-scene" aria-hidden="true">
+                        <div class="mr-correct-flow">
+                          <span class="kv key-apple">apple:1</span>
+                          <span class="mr-correct-arrow">↘</span>
+                          <span class="mr-oval mr-worker">R0</span>
+                        </div>
+                        <div class="mr-correct-flow">
+                          <span class="kv key-apple">apple:1</span>
+                          <span class="mr-correct-arrow">↗</span>
+                          <span class="mr-oval mr-worker">R1</span>
+                        </div>
+                      </div>
+                      <p class="mr-correct-case-out">R0 says 1 · R1 says 1 · total wrong</p>
+                    </div>
+                    <div class="mr-correct-case is-good">
+                      <p class="mr-correct-case-label">Held</p>
+                      <div class="mr-correct-scene mr-correct-scene-merge" aria-hidden="true">
+                        <div class="mr-correct-merge-keys">
+                          <span class="kv key-apple">apple:1</span>
+                          <span class="kv key-apple">apple:1</span>
+                        </div>
+                        <span class="mr-correct-arrow">↘ ↙</span>
+                        <span class="mr-oval mr-worker">R0</span>
+                        <span class="mr-correct-chip is-done">[1, 1]</span>
+                      </div>
+                      <p class="mr-correct-case-out">Both land in one R0 · count = 2</p>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="mr-correct-panel" data-correct-panel="1">
+                  <div class="mr-correct-pair">
+                    <div class="mr-correct-case is-bad">
+                      <p class="mr-correct-case-label">Broken</p>
+                      <div class="mr-correct-scene mr-correct-scene-stack" aria-hidden="true">
+                        <div class="mr-correct-maps">
+                          <span class="mr-correct-chip is-done">map A done</span>
+                          <span class="mr-correct-chip is-busy">map B still running</span>
+                        </div>
+                        <span class="mr-correct-arrow">↓ early reduce</span>
+                        <div class="mr-correct-reduce-box is-wrong">
+                          reduce(apple, [1]) → 1
+                        </div>
+                      </div>
+                      <p class="mr-correct-case-out">Misses map B’s apple:1 · undercount</p>
+                    </div>
+                    <div class="mr-correct-case is-good">
+                      <p class="mr-correct-case-label">Held</p>
+                      <div class="mr-correct-scene mr-correct-scene-stack" aria-hidden="true">
+                        <div class="mr-correct-maps">
+                          <span class="mr-correct-chip is-done">map A done</span>
+                          <span class="mr-correct-chip is-done">map B done</span>
+                        </div>
+                        <span class="mr-correct-arrow">↓ after all maps</span>
+                        <div class="mr-correct-reduce-box is-ok">
+                          reduce(apple, [1, 1]) → 2
+                        </div>
+                      </div>
+                      <p class="mr-correct-case-out">Barrier first · full value list</p>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="mr-correct-panel" data-correct-panel="2">
+                  <div class="mr-correct-pair">
+                    <div class="mr-correct-case is-bad">
+                      <p class="mr-correct-case-label">Broken</p>
+                      <div class="mr-correct-scene mr-correct-scene-stack" aria-hidden="true">
+                        <div class="mr-correct-flow">
+                          <span class="mr-oval mr-worker is-dead-chip">W0</span>
+                          <span class="mr-correct-chip is-lost">map output lost</span>
+                        </div>
+                        <span class="mr-correct-arrow">no re-exec</span>
+                        <div class="mr-correct-reduce-box is-wrong">hole in the answer</div>
+                      </div>
+                      <p class="mr-correct-case-out">Job finishes incomplete</p>
+                    </div>
+                    <div class="mr-correct-case is-good">
+                      <p class="mr-correct-case-label">Held</p>
+                      <div class="mr-correct-scene mr-correct-scene-stack" aria-hidden="true">
+                        <div class="mr-correct-flow">
+                          <span class="mr-oval mr-worker is-dead-chip">W0</span>
+                          <span class="mr-correct-arrow">→</span>
+                          <span class="mr-oval mr-worker">W1</span>
+                          <span class="mr-correct-chip is-done">re-run map</span>
+                        </div>
+                        <div class="mr-correct-reduce-box is-ok">GFS reduce outputs kept</div>
+                      </div>
+                      <p class="mr-correct-case-out">Timeout → reassign · result complete</p>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="mr-correct-panel" data-correct-panel="3">
+                  <div class="mr-correct-pair">
+                    <div class="mr-correct-case is-bad">
+                      <p class="mr-correct-case-label">Broken</p>
+                      <div class="mr-correct-scene mr-correct-scene-stack" aria-hidden="true">
+                        <div class="mr-correct-flow">
+                          <span class="mr-correct-chip is-busy">task A writing</span>
+                          <span class="mr-correct-chip is-busy">task B writing</span>
+                        </div>
+                        <span class="mr-correct-arrow">↓ same output path</span>
+                        <div class="mr-correct-reduce-box is-wrong">mr-out-0 · corrupted / partial</div>
+                      </div>
+                      <p class="mr-correct-case-out">Two writers · torn file</p>
+                    </div>
+                    <div class="mr-correct-case is-good">
+                      <p class="mr-correct-case-label">Held</p>
+                      <div class="mr-correct-scene mr-correct-scene-stack" aria-hidden="true">
+                        <div class="mr-correct-flow">
+                          <span class="mr-correct-chip is-done">task A rename ✓</span>
+                          <span class="mr-correct-chip is-lost">task B ignored</span>
+                        </div>
+                        <span class="mr-correct-arrow">↓ atomic commit</span>
+                        <div class="mr-correct-reduce-box is-ok">mr-out-0 · one winner</div>
+                      </div>
+                      <p class="mr-correct-case-out">First commit wins · no double write</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <p class="framing" id="mr-correct-framing">Stable <code>hash(k) mod R</code> sends every apple to one reduce task so the values can meet.</p>
           </div>
         </section>
 
