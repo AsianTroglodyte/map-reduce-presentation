@@ -872,433 +872,13 @@ print(total)  # 55</code></pre>
                   </div>
                 </div>
                 <p class="mr-assign-callout is-hidden" id="mr-assign-parallel" aria-live="polite">
-                  Chunks / splits map in parallel — including File 1’s two chunks on two workers at once.
+                  Chunks / splits map in parallel, including File 1’s two chunks on two workers at once.
                 </p>
                 <p class="mr-assign-note mr-assign-aside is-hidden" id="mr-assign-aside">Also present, omitted here: other unrelated files on these machines (plus replicas), and other workers in the cluster.</p>
               </div>
             </div>
 
             <p class="framing">The master assigns map tasks to workers that already store that split. Maps write the same intermediate pairs as in word count.</p>
-          </div>
-        </section>
-
-        <section>
-          <div class="concept-slide mr-exec-slide">
-            <div>
-              <p class="concept-heading">A file becomes one or more chunks</p>
-              <p class="naive-note">Chunk capacity is fixed at 64 MB. A file might be larger or smaller than that — so it may use several chunks, and the last one may not be full.</p>
-            </div>
-
-            <div class="mr-file-chunk" role="img" aria-label="Three file sizes against 64 MB chunk capacity: smaller than one chunk, a full chunk plus a short tail, and two full chunks plus a nearly full third.">
-              <div class="mr-file-chunk-row">
-                <div class="mr-file-chunk-meta">
-                  <span class="mr-input-file mr-file-1">File A · 18 MB</span>
-                  <span class="mr-file-chunk-case">smaller than one chunk</span>
-                </div>
-                <span class="mr-file-chunk-arrow" aria-hidden="true">→</span>
-                <div class="mr-chunk-strip" style="--slots: 1">
-                  <div class="mr-chunk-slot">
-                    <span class="mr-chunk-block mr-split-f1 is-partial" style="--fill: 0.28">C1 · 18 MB</span>
-                  </div>
-                </div>
-              </div>
-
-              <div class="mr-file-chunk-row is-focus">
-                <div class="mr-file-chunk-meta">
-                  <span class="mr-input-file mr-file-2">File B · 100 MB</span>
-                  <span class="mr-file-chunk-case">full chunk + short tail</span>
-                </div>
-                <span class="mr-file-chunk-arrow" aria-hidden="true">→</span>
-                <div class="mr-chunk-strip" style="--slots: 2">
-                  <div class="mr-chunk-slot">
-                    <span class="mr-chunk-block mr-split-f2">C1 · 64 MB</span>
-                  </div>
-                  <div class="mr-chunk-slot">
-                    <span class="mr-chunk-block mr-split-f2 is-partial" style="--fill: 0.56">C2 · 36 MB</span>
-                  </div>
-                </div>
-              </div>
-
-              <div class="mr-file-chunk-row">
-                <div class="mr-file-chunk-meta">
-                  <span class="mr-input-file mr-file-1">File C · 190 MB</span>
-                  <span class="mr-file-chunk-case">two full · almost-full third</span>
-                </div>
-                <span class="mr-file-chunk-arrow" aria-hidden="true">→</span>
-                <div class="mr-chunk-strip" style="--slots: 3">
-                  <div class="mr-chunk-slot">
-                    <span class="mr-chunk-block mr-split-f1">C1 · 64 MB</span>
-                  </div>
-                  <div class="mr-chunk-slot">
-                    <span class="mr-chunk-block mr-split-f1">C2 · 64 MB</span>
-                  </div>
-                  <div class="mr-chunk-slot">
-                    <span class="mr-chunk-block mr-split-f1 is-partial" style="--fill: 0.97">C3 · 62 MB</span>
-                  </div>
-                </div>
-              </div>
-
-              <p class="mr-file-chunk-note">Each outlined slot is one 64 MB chunk capacity. If the file does not end on a boundary, the last chunk still exists — just partly filled.</p>
-
-              <div class="mr-chunk-place" role="img" aria-label="Partial chunks are still placed and replicated across chunkservers like full chunks. File A C1 and File B C1 C2 appear on multiple DFS nodes.">
-                <p class="mr-chunk-place-label">Those chunks — including short ones — are still placed across the DFS</p>
-                <div class="mr-chunk-place-grid">
-                  <div class="mr-chunk-place-node">
-                    <span class="gfs-node gfs-chunkserver mr-chunk-place-cs">Chunkserver</span>
-                    <div class="mr-chunk-place-store">
-                      <span class="mr-place-chip mr-split-f2">B · C1 · 64</span>
-                      <span class="mr-place-chip mr-split-f1 is-short">A · C1 · 18</span>
-                    </div>
-                  </div>
-                  <div class="mr-chunk-place-node">
-                    <span class="gfs-node gfs-chunkserver mr-chunk-place-cs">Chunkserver</span>
-                    <div class="mr-chunk-place-store">
-                      <span class="mr-place-chip mr-split-f2 is-short">B · C2 · 36</span>
-                      <span class="mr-place-chip mr-split-f2">B · C1 · 64</span>
-                    </div>
-                  </div>
-                  <div class="mr-chunk-place-node">
-                    <span class="gfs-node gfs-chunkserver mr-chunk-place-cs">Chunkserver</span>
-                    <div class="mr-chunk-place-store">
-                      <span class="mr-place-chip mr-split-f1 is-short">A · C1 · 18</span>
-                      <span class="mr-place-chip mr-split-f2 is-short">B · C2 · 36</span>
-                    </div>
-                  </div>
-                </div>
-                <p class="mr-chunk-place-note">Same idea as before: place and replicate at chunk granularity. A 18 MB or 36 MB chunk is still one unit on disk.</p>
-              </div>
-            </div>
-
-            <p class="framing">Chunk size is a capacity. Files can be larger or smaller than 64 MB; short final chunks are still ordinary DFS objects — placed and replicated like full ones.</p>
-          </div>
-        </section>
-
-        <section>
-          <div class="concept-slide mr-exec-slide">
-            <div>
-              <p class="concept-heading">Then MapReduce cuts map splits</p>
-              <p class="naive-note">Take File B (100 MB). The library divides that file’s bytes into map splits — each split is a range inside the file, so none can be larger than the file.</p>
-              <p class="mr-split-chosen">Chosen split size · <strong>35 MB</strong></p>
-            </div>
-
-            <div class="mr-file-chunk mr-file-chunk-align" role="img" aria-label="File B 100 MB as chunks C1 64 MB and C2 36 MB on a 128 MB capacity rail, then map splits 35 35 30 aligned to that same 100 MB of file data.">
-              <div class="mr-file-chunk-row is-focus">
-                <div class="mr-input-file mr-file-2">File B · 100 MB</div>
-                <span class="mr-file-chunk-arrow" aria-hidden="true">→</span>
-                <div class="mr-byte-rail" style="--cap: 128; --gap: 0.45vw">
-                  <div class="mr-chunk-strip" style="--slots: 2">
-                    <div class="mr-chunk-slot">
-                      <span class="mr-chunk-block mr-split-f2">C1 · 64 MB</span>
-                    </div>
-                    <div class="mr-chunk-slot">
-                      <span class="mr-chunk-block mr-split-f2 is-partial" style="--fill: 0.56">C2 · 36 MB</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div class="mr-file-chunk-row">
-                <div class="mr-input-file mr-svc-split-label">Map splits</div>
-                <span class="mr-file-chunk-arrow" aria-hidden="true">→</span>
-                <div class="mr-byte-rail">
-                  <div class="mr-split-strip mr-split-strip-data">
-                    <span class="mr-chunk-block mr-svc-split" style="flex: 35">split 0 · 35 MB</span>
-                    <span class="mr-chunk-block mr-svc-split" style="flex: 35">split 1 · 35 MB</span>
-                    <span class="mr-chunk-block mr-svc-split" style="flex: 30">split 2 · 30 MB</span>
-                  </div>
-                </div>
-              </div>
-
-              <div class="mr-file-chunk-row mr-file-chunk-row-tall">
-                <div class="mr-input-file mr-svc-split-label">In chunk slots</div>
-                <span class="mr-file-chunk-arrow" aria-hidden="true">→</span>
-                <div class="mr-byte-rail">
-                  <div class="mr-chunk-strip mr-chunk-strip-labeled" style="--slots: 2">
-                    <div class="mr-slot-stack">
-                      <div class="mr-slot-split-labels" aria-hidden="true">
-                        <span style="--fill: 0.547">s0 · 35</span>
-                        <span style="--fill: 0.453">s1 · 29</span>
-                      </div>
-                      <div class="mr-chunk-slot mr-slot-has-splits">
-                        <div class="mr-slot-split-bars">
-                          <span class="mr-chunk-block mr-svc-split" style="--fill: 0.547"></span>
-                          <span class="mr-chunk-block mr-svc-split" style="--fill: 0.453"></span>
-                        </div>
-                      </div>
-                    </div>
-                    <div class="mr-slot-stack">
-                      <div class="mr-slot-split-labels" aria-hidden="true">
-                        <span style="--fill: 0.094">s1 · 6</span>
-                        <span style="--fill: 0.469">s2 · 30</span>
-                      </div>
-                      <div class="mr-chunk-slot mr-slot-has-splits">
-                        <div class="mr-slot-split-bars">
-                          <span class="mr-chunk-block mr-svc-split" style="--fill: 0.094"></span>
-                          <span class="mr-chunk-block mr-svc-split" style="--fill: 0.469"></span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <p class="mr-file-chunk-note">Map splits first (35 + 35 + 30), then the same bytes dropped into chunk containers — split 1 crosses C1→C2 as 29 + 6.</p>
-            </div>
-
-            <p class="framing">A split is a byte range inside its input file — never larger than that file. Chunks are storage; splits are work parcels. They can disagree; locality gets harder when a split spans chunks.</p>
-          </div>
-        </section>
-
-        <section id="mr-span-slide">
-          <div class="concept-slide mr-exec-slide">
-            <div>
-              <p class="concept-heading">A straddling split costs bandwidth</p>
-              <p class="naive-note">Split 1 is 35 MB, but only 29 MB live on C1. Schedule the map where most of the split already is, then fetch the remaining 6 MB. That network tail is real, but almost always negligible next to local disk and compute.</p>
-              <div class="mr-assign-controls">
-                <button type="button" class="mr-assign-btn" id="mr-span-btn">Fetch remote tail</button>
-                <span class="mr-step-tag" id="mr-span-status">ready</span>
-              </div>
-            </div>
-
-            <div class="mr-span-stack" role="img" aria-label="In-chunk-slots overview maps down to the same C1 and C2 visuals on chunkservers A and B. A holds a 35 MB split-1 task larger than its local 29 MB piece, then fetches 6 MB from B.">
-              <p class="mr-span-overview-label">In chunk slots · same File B layout as before</p>
-
-              <div class="mr-span-board">
-                <div class="mr-slot-stack mr-span-overview-slot" id="mr-span-overview-c1">
-                  <div class="mr-slot-split-labels" aria-hidden="true">
-                    <span style="--fill: 0.547">s0 · 35</span>
-                    <span style="--fill: 0.453">s1 · 29</span>
-                  </div>
-                  <div class="mr-chunk-slot mr-slot-has-splits">
-                    <div class="mr-slot-split-bars">
-                      <span class="mr-chunk-block mr-svc-split" style="--fill: 0.547"></span>
-                      <span class="mr-chunk-block mr-svc-split is-span-focus" style="--fill: 0.453"></span>
-                    </div>
-                  </div>
-                  <span class="mr-span-slot-caption">C1</span>
-                </div>
-
-                <div class="mr-span-board-gap" aria-hidden="true"></div>
-
-                <div class="mr-slot-stack mr-span-overview-slot" id="mr-span-overview-c2">
-                  <div class="mr-slot-split-labels" aria-hidden="true">
-                    <span style="--fill: 0.094">s1 · 6</span>
-                    <span style="--fill: 0.469">s2 · 30</span>
-                  </div>
-                  <div class="mr-chunk-slot mr-slot-has-splits">
-                    <div class="mr-slot-split-bars">
-                      <span class="mr-chunk-block mr-svc-split is-span-focus" style="--fill: 0.094"></span>
-                      <span class="mr-chunk-block mr-svc-split" style="--fill: 0.469"></span>
-                    </div>
-                  </div>
-                  <span class="mr-span-slot-caption">C2</span>
-                </div>
-
-                <div class="mr-span-down" aria-hidden="true">
-                  <span class="mr-span-down-shaft"></span>
-                  <span class="mr-span-down-label">lives on</span>
-                  <span class="mr-span-down-head">↓</span>
-                </div>
-                <div class="mr-span-board-gap" aria-hidden="true"></div>
-                <div class="mr-span-down" aria-hidden="true">
-                  <span class="mr-span-down-shaft"></span>
-                  <span class="mr-span-down-label">lives on</span>
-                  <span class="mr-span-down-head">↓</span>
-                </div>
-
-                <div class="mr-span-node" id="mr-span-local">
-                  <span class="gfs-node gfs-chunkserver mr-chunk-place-cs">Chunkserver A</span>
-                  <div class="mr-slot-stack mr-span-slot-stack" id="mr-span-chunk-a">
-                    <div class="mr-slot-split-labels" aria-hidden="true">
-                      <span style="--fill: 0.547">s0 · 35</span>
-                      <span style="--fill: 0.453">s1 · 29</span>
-                    </div>
-                    <div class="mr-chunk-slot mr-slot-has-splits">
-                      <div class="mr-slot-split-bars">
-                        <span class="mr-chunk-block mr-svc-split is-dim-split" style="--fill: 0.547"></span>
-                        <span class="mr-chunk-block mr-svc-split is-span-focus" id="mr-span-local-piece" style="--fill: 0.453"></span>
-                      </div>
-                    </div>
-                    <span class="mr-span-slot-caption">entire chunk C1 · 64 MB capacity</span>
-                  </div>
-
-                  <div class="mr-span-task" id="mr-span-task">
-                    <span class="mr-span-task-label">Assigned task · split 1 · 35 MB</span>
-                    <div class="mr-span-task-bar" style="--task: 0.547">
-                      <span class="mr-span-task-fill">
-                        <span class="mr-span-task-local" style="--local: 0.829">29 MB on C1</span>
-                        <span class="mr-span-remote-slot">
-                          <span class="mr-span-task-need is-slot-pending" id="mr-span-remote-landed">+6 MB</span>
-                        </span>
-                      </span>
-                    </div>
-                    <span class="mr-span-task-meta">Task is larger than the 29 MB of split 1 stored in this chunk.</span>
-                  </div>
-                </div>
-
-                <div class="mr-span-bridge">
-                  <span class="mr-span-split-tag">fetch split 1 tail</span>
-                  <span class="locality-arrow locality-arrow-back mr-span-arrow" id="mr-span-arrow"></span>
-                  <span class="mr-step-tag">network read</span>
-                </div>
-
-                <div class="mr-span-node" id="mr-span-remote">
-                  <span class="gfs-node gfs-chunkserver mr-chunk-place-cs">Chunkserver B</span>
-                  <div class="mr-slot-stack mr-span-slot-stack" id="mr-span-chunk-b">
-                    <div class="mr-slot-split-labels" aria-hidden="true">
-                      <span style="--fill: 0.094">s1 · 6</span>
-                      <span style="--fill: 0.469">s2 · 30</span>
-                    </div>
-                    <div class="mr-chunk-slot mr-slot-has-splits">
-                      <div class="mr-slot-split-bars">
-                        <span class="mr-chunk-block mr-svc-split is-span-focus" id="mr-span-remote-piece" style="--fill: 0.094"></span>
-                        <span class="mr-chunk-block mr-svc-split is-dim-split" style="--fill: 0.469"></span>
-                      </div>
-                    </div>
-                    <span class="mr-span-slot-caption">entire chunk C2 · 36 MB used of 64</span>
-                  </div>
-                  <p class="mr-span-remote-note">No split-1 task here — only the 6 MB tail A still needs.</p>
-                </div>
-              </div>
-            </div>
-
-            <p class="mr-assign-callout is-hidden" id="mr-span-callout" aria-live="polite">
-              6 MB of a 35 MB split crossed the network. Perfect alignment would avoid it, but that cost is almost always negligible.
-            </p>
-
-            <p class="framing">Locality is “most bytes already here,” not “zero network.” A straddling split pays for the remote tail, and that bandwidth hit is almost always negligible.</p>
-          </div>
-        </section>
-
-        <section>
-          <div class="concept-slide mr-exec-slide">
-            <div>
-              <p class="concept-heading">Small files multiply metadata</p>
-              <p class="naive-note">Same ~12 MB of data, six tiny files. The pain is mostly bookkeeping and tiny map tasks — not burning 64 MB of disk per file.</p>
-            </div>
-
-            <div class="mr-small-files" role="img" aria-label="Six small files each get their own chunk record and default map split. Disk stores about 2 MB each; the cost is metadata and six map tasks versus one larger file.">
-              <div class="mr-small-col">
-                <span class="col-label">Input · ~12 MB total</span>
-                <div class="mr-small-file-grid">
-                  <span class="mr-small-file mr-file-1">f1 · 2 MB</span>
-                  <span class="mr-small-file mr-file-2">f2 · 2 MB</span>
-                  <span class="mr-small-file mr-file-1">f3 · 2 MB</span>
-                  <span class="mr-small-file mr-file-2">f4 · 2 MB</span>
-                  <span class="mr-small-file mr-file-1">f5 · 2 MB</span>
-                  <span class="mr-small-file mr-file-2">f6 · 2 MB</span>
-                </div>
-              </div>
-
-              <div class="mr-small-col">
-                <span class="col-label">Chunks · container per file</span>
-                <div class="mr-small-chunk-list">
-                  <div class="mr-chunk-slot mr-small-chunk-slot">
-                    <span class="mr-chunk-block mr-split-f1 is-partial" style="--fill: 0.03">f1 · C1 · 2 MB</span>
-                  </div>
-                  <div class="mr-chunk-slot mr-small-chunk-slot">
-                    <span class="mr-chunk-block mr-split-f2 is-partial" style="--fill: 0.03">f2 · C1 · 2 MB</span>
-                  </div>
-                  <div class="mr-chunk-slot mr-small-chunk-slot">
-                    <span class="mr-chunk-block mr-split-f1 is-partial" style="--fill: 0.03">f3 · C1 · 2 MB</span>
-                  </div>
-                  <div class="mr-chunk-slot mr-small-chunk-slot">
-                    <span class="mr-chunk-block mr-split-f2 is-partial" style="--fill: 0.03">f4 · C1 · 2 MB</span>
-                  </div>
-                  <div class="mr-chunk-slot mr-small-chunk-slot">
-                    <span class="mr-chunk-block mr-split-f1 is-partial" style="--fill: 0.03">f5 · C1 · 2 MB</span>
-                  </div>
-                  <div class="mr-chunk-slot mr-small-chunk-slot">
-                    <span class="mr-chunk-block mr-split-f2 is-partial" style="--fill: 0.03">f6 · C1 · 2 MB</span>
-                  </div>
-                </div>
-                <p class="mr-small-note">64 MB is capacity, not disk fill — but each file still gets its own chunk record</p>
-              </div>
-
-              <div class="mr-small-col">
-                <span class="col-label">Default splits · one per file</span>
-                <div class="mr-small-split-list">
-                  <span class="mr-chunk-block mr-svc-split mr-small-split">split · f1</span>
-                  <span class="mr-chunk-block mr-svc-split mr-small-split">split · f2</span>
-                  <span class="mr-chunk-block mr-svc-split mr-small-split">split · f3</span>
-                  <span class="mr-chunk-block mr-svc-split mr-small-split">split · f4</span>
-                  <span class="mr-chunk-block mr-svc-split mr-small-split">split · f5</span>
-                  <span class="mr-chunk-block mr-svc-split mr-small-split">split · f6</span>
-                </div>
-                <p class="mr-small-note">6 tiny map tasks for the same ~12 MB</p>
-              </div>
-
-              <div class="mr-small-meta" aria-label="Master metadata and map tasks grow with file count">
-                <span class="mr-small-meta-title">Where it hurts</span>
-                <div class="mr-small-meta-rows">
-                  <div class="mr-small-meta-row">
-                    <span>file records</span>
-                    <strong>6</strong>
-                  </div>
-                  <div class="mr-small-meta-row">
-                    <span>chunk records</span>
-                    <strong>6</strong>
-                  </div>
-                  <div class="mr-small-meta-row">
-                    <span>map tasks</span>
-                    <strong>6</strong>
-                  </div>
-                </div>
-                <p class="mr-small-meta-vs">Disk ≈ 12 MB either way. One 12 MB file → ~1 file · ~1 chunk · ~1 split.</p>
-              </div>
-            </div>
-
-            <p class="framing">Chunks are placement containers for one file’s bytes; disk holds about what you wrote. The small-file problem is many namespace/chunk records plus many tiny map tasks.</p>
-          </div>
-        </section>
-
-        <section>
-          <div class="concept-slide mr-exec-slide">
-            <div>
-              <p class="concept-heading">Ways to tame small files</p>
-              <p class="naive-note">Fix MapReduce only, or change how bytes are stored.</p>
-            </div>
-
-            <div class="mr-small-fixes" role="img" aria-label="Two fixes: combine many files into one map split, or archive many files into one DFS file.">
-              <div class="mr-small-fix">
-                <span class="mr-small-fix-num">1</span>
-                <p class="mr-small-fix-title">Combine at read time</p>
-                <p class="mr-small-fix-lead">Keep many DFS files; give one map task several of them.</p>
-                <div class="mr-small-fix-visual">
-                  <div class="mr-small-fix-files">
-                    <span class="mr-small-file mr-file-1">f1</span>
-                    <span class="mr-small-file mr-file-2">f2</span>
-                    <span class="mr-small-file mr-file-1">f3</span>
-                  </div>
-                  <span class="mr-file-chunk-arrow" aria-hidden="true">→</span>
-                  <span class="mr-chunk-block mr-svc-split mr-small-fix-split">one split · one map</span>
-                </div>
-                <p class="mr-small-fix-note">Hadoop: CombineFileInputFormat. Cuts map-task count; master still tracks every file.</p>
-              </div>
-
-              <div class="mr-small-fix">
-                <span class="mr-small-fix-num">2</span>
-                <p class="mr-small-fix-title">Archive into fewer DFS files</p>
-                <p class="mr-small-fix-lead">Pack many logical files into one (or a few) real DFS files.</p>
-                <div class="mr-small-fix-visual">
-                  <div class="mr-small-fix-files">
-                    <span class="mr-small-file mr-file-1">f1</span>
-                    <span class="mr-small-file mr-file-2">f2</span>
-                    <span class="mr-small-file mr-file-1">f3</span>
-                  </div>
-                  <span class="mr-file-chunk-arrow" aria-hidden="true">→</span>
-                  <div class="mr-small-fix-archive">
-                    <span class="mr-input-file mr-file-2">archive.seq</span>
-                    <div class="mr-chunk-slot mr-small-fix-chunk">
-                      <span class="mr-chunk-block mr-split-f2" style="width: 70%">C1 · packed</span>
-                    </div>
-                  </div>
-                </div>
-                <p class="mr-small-fix-note">HAR, SequenceFile, similar containers. Fewer file/chunk records; default splits follow the archive file.</p>
-              </div>
-            </div>
-
-            <p class="framing">#1 is combining at the split/processing layer. #2 combines at the storage layer.</p>
           </div>
         </section>
 
@@ -1477,6 +1057,426 @@ print(total)  # 55</code></pre>
             </div>
 
             <p class="framing">Shuffle gathered the values; reduce is just your code on each key’s list. Word count: add the ones.</p>
+          </div>
+        </section>
+
+        <section>
+          <div class="concept-slide mr-exec-slide">
+            <div>
+              <p class="concept-heading">A file becomes one or more chunks</p>
+              <p class="naive-note">Chunk capacity is fixed at 64 MB. A file might be larger or smaller than that, so it may use several chunks, and the last one may not be full.</p>
+            </div>
+
+            <div class="mr-file-chunk" role="img" aria-label="Three file sizes against 64 MB chunk capacity: smaller than one chunk, a full chunk plus a short tail, and two full chunks plus a nearly full third.">
+              <div class="mr-file-chunk-row">
+                <div class="mr-file-chunk-meta">
+                  <span class="mr-input-file mr-file-1">File A · 18 MB</span>
+                  <span class="mr-file-chunk-case">smaller than one chunk</span>
+                </div>
+                <span class="mr-file-chunk-arrow" aria-hidden="true">→</span>
+                <div class="mr-chunk-strip" style="--slots: 1">
+                  <div class="mr-chunk-slot">
+                    <span class="mr-chunk-block mr-split-f1 is-partial" style="--fill: 0.28">C1 · 18 MB</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="mr-file-chunk-row is-focus">
+                <div class="mr-file-chunk-meta">
+                  <span class="mr-input-file mr-file-2">File B · 100 MB</span>
+                  <span class="mr-file-chunk-case">full chunk + short tail</span>
+                </div>
+                <span class="mr-file-chunk-arrow" aria-hidden="true">→</span>
+                <div class="mr-chunk-strip" style="--slots: 2">
+                  <div class="mr-chunk-slot">
+                    <span class="mr-chunk-block mr-split-f2">C1 · 64 MB</span>
+                  </div>
+                  <div class="mr-chunk-slot">
+                    <span class="mr-chunk-block mr-split-f2 is-partial" style="--fill: 0.56">C2 · 36 MB</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="mr-file-chunk-row">
+                <div class="mr-file-chunk-meta">
+                  <span class="mr-input-file mr-file-1">File C · 190 MB</span>
+                  <span class="mr-file-chunk-case">two full · almost-full third</span>
+                </div>
+                <span class="mr-file-chunk-arrow" aria-hidden="true">→</span>
+                <div class="mr-chunk-strip" style="--slots: 3">
+                  <div class="mr-chunk-slot">
+                    <span class="mr-chunk-block mr-split-f1">C1 · 64 MB</span>
+                  </div>
+                  <div class="mr-chunk-slot">
+                    <span class="mr-chunk-block mr-split-f1">C2 · 64 MB</span>
+                  </div>
+                  <div class="mr-chunk-slot">
+                    <span class="mr-chunk-block mr-split-f1 is-partial" style="--fill: 0.97">C3 · 62 MB</span>
+                  </div>
+                </div>
+              </div>
+
+              <p class="mr-file-chunk-note">Each outlined slot is one 64 MB chunk capacity. If the file does not end on a boundary, the last chunk still exists, just partly filled.</p>
+
+              <div class="mr-chunk-place" role="img" aria-label="Partial chunks are still placed and replicated across chunkservers like full chunks. File A C1 and File B C1 C2 appear on multiple DFS nodes.">
+                <p class="mr-chunk-place-label">Those chunks, including short ones, are still placed across the DFS</p>
+                <div class="mr-chunk-place-grid">
+                  <div class="mr-chunk-place-node">
+                    <span class="gfs-node gfs-chunkserver mr-chunk-place-cs">Chunkserver</span>
+                    <div class="mr-chunk-place-store">
+                      <span class="mr-place-chip mr-split-f2">B · C1 · 64</span>
+                      <span class="mr-place-chip mr-split-f1 is-short">A · C1 · 18</span>
+                    </div>
+                  </div>
+                  <div class="mr-chunk-place-node">
+                    <span class="gfs-node gfs-chunkserver mr-chunk-place-cs">Chunkserver</span>
+                    <div class="mr-chunk-place-store">
+                      <span class="mr-place-chip mr-split-f2 is-short">B · C2 · 36</span>
+                      <span class="mr-place-chip mr-split-f2">B · C1 · 64</span>
+                    </div>
+                  </div>
+                  <div class="mr-chunk-place-node">
+                    <span class="gfs-node gfs-chunkserver mr-chunk-place-cs">Chunkserver</span>
+                    <div class="mr-chunk-place-store">
+                      <span class="mr-place-chip mr-split-f1 is-short">A · C1 · 18</span>
+                      <span class="mr-place-chip mr-split-f2 is-short">B · C2 · 36</span>
+                    </div>
+                  </div>
+                </div>
+                <p class="mr-chunk-place-note">Same idea as before: place and replicate at chunk granularity. A 18 MB or 36 MB chunk is still one unit on disk.</p>
+              </div>
+            </div>
+
+            <p class="framing">Chunk size is a capacity. Files can be larger or smaller than 64 MB; short final chunks are still ordinary DFS objects, placed and replicated like full ones.</p>
+          </div>
+        </section>
+
+        <section>
+          <div class="concept-slide mr-exec-slide">
+            <div>
+              <p class="concept-heading">Then MapReduce cuts map splits</p>
+              <p class="naive-note">Take File B (100 MB). The library divides that file’s bytes into map splits. Each split is a range inside the file, so none can be larger than the file.</p>
+              <p class="mr-split-chosen">Chosen split size · <strong>35 MB</strong></p>
+            </div>
+
+            <div class="mr-file-chunk mr-file-chunk-align" role="img" aria-label="File B 100 MB as chunks C1 64 MB and C2 36 MB on a 128 MB capacity rail, then map splits 35 35 30 aligned to that same 100 MB of file data.">
+              <div class="mr-file-chunk-row is-focus">
+                <div class="mr-input-file mr-file-2">File B · 100 MB</div>
+                <span class="mr-file-chunk-arrow" aria-hidden="true">→</span>
+                <div class="mr-byte-rail" style="--cap: 128; --gap: 0.45vw">
+                  <div class="mr-chunk-strip" style="--slots: 2">
+                    <div class="mr-chunk-slot">
+                      <span class="mr-chunk-block mr-split-f2">C1 · 64 MB</span>
+                    </div>
+                    <div class="mr-chunk-slot">
+                      <span class="mr-chunk-block mr-split-f2 is-partial" style="--fill: 0.56">C2 · 36 MB</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="mr-file-chunk-row">
+                <div class="mr-input-file mr-svc-split-label">Map splits</div>
+                <span class="mr-file-chunk-arrow" aria-hidden="true">→</span>
+                <div class="mr-byte-rail">
+                  <div class="mr-split-strip mr-split-strip-data">
+                    <span class="mr-chunk-block mr-svc-split" style="flex: 35">split 0 · 35 MB</span>
+                    <span class="mr-chunk-block mr-svc-split" style="flex: 35">split 1 · 35 MB</span>
+                    <span class="mr-chunk-block mr-svc-split" style="flex: 30">split 2 · 30 MB</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="mr-file-chunk-row mr-file-chunk-row-tall">
+                <div class="mr-input-file mr-svc-split-label">In chunk slots</div>
+                <span class="mr-file-chunk-arrow" aria-hidden="true">→</span>
+                <div class="mr-byte-rail">
+                  <div class="mr-chunk-strip mr-chunk-strip-labeled" style="--slots: 2">
+                    <div class="mr-slot-stack">
+                      <div class="mr-slot-split-labels" aria-hidden="true">
+                        <span style="--fill: 0.547">s0 · 35</span>
+                        <span style="--fill: 0.453">s1 · 29</span>
+                      </div>
+                      <div class="mr-chunk-slot mr-slot-has-splits">
+                        <div class="mr-slot-split-bars">
+                          <span class="mr-chunk-block mr-svc-split" style="--fill: 0.547"></span>
+                          <span class="mr-chunk-block mr-svc-split" style="--fill: 0.453"></span>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="mr-slot-stack">
+                      <div class="mr-slot-split-labels" aria-hidden="true">
+                        <span style="--fill: 0.094">s1 · 6</span>
+                        <span style="--fill: 0.469">s2 · 30</span>
+                      </div>
+                      <div class="mr-chunk-slot mr-slot-has-splits">
+                        <div class="mr-slot-split-bars">
+                          <span class="mr-chunk-block mr-svc-split" style="--fill: 0.094"></span>
+                          <span class="mr-chunk-block mr-svc-split" style="--fill: 0.469"></span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <p class="mr-file-chunk-note">Map splits first (35 + 35 + 30), then the same bytes dropped into chunk containers. Split 1 crosses C1→C2 as 29 + 6.</p>
+            </div>
+
+            <p class="framing">A split is a byte range inside its input file, never larger than that file. Chunks are storage; splits are work parcels. They can disagree; locality gets harder when a split spans chunks.</p>
+          </div>
+        </section>
+
+        <section id="mr-span-slide">
+          <div class="concept-slide mr-exec-slide">
+            <div>
+              <p class="concept-heading">A straddling split costs bandwidth</p>
+              <p class="naive-note">Split 1 is 35 MB, but only 29 MB live on C1. Schedule the map where most of the split already is, then fetch the remaining 6 MB. That network tail is real, but almost always negligible next to local disk and compute.</p>
+              <div class="mr-assign-controls">
+                <button type="button" class="mr-assign-btn" id="mr-span-btn">Fetch remote tail</button>
+                <span class="mr-step-tag" id="mr-span-status">ready</span>
+              </div>
+            </div>
+
+            <div class="mr-span-stack" role="img" aria-label="In-chunk-slots overview maps down to the same C1 and C2 visuals on chunkservers A and B. A holds a 35 MB split-1 task larger than its local 29 MB piece, then fetches 6 MB from B.">
+              <p class="mr-span-overview-label">In chunk slots · same File B layout as before</p>
+
+              <div class="mr-span-board">
+                <div class="mr-slot-stack mr-span-overview-slot" id="mr-span-overview-c1">
+                  <div class="mr-slot-split-labels" aria-hidden="true">
+                    <span style="--fill: 0.547">s0 · 35</span>
+                    <span style="--fill: 0.453">s1 · 29</span>
+                  </div>
+                  <div class="mr-chunk-slot mr-slot-has-splits">
+                    <div class="mr-slot-split-bars">
+                      <span class="mr-chunk-block mr-svc-split" style="--fill: 0.547"></span>
+                      <span class="mr-chunk-block mr-svc-split is-span-focus" style="--fill: 0.453"></span>
+                    </div>
+                  </div>
+                  <span class="mr-span-slot-caption">C1</span>
+                </div>
+
+                <div class="mr-span-board-gap" aria-hidden="true"></div>
+
+                <div class="mr-slot-stack mr-span-overview-slot" id="mr-span-overview-c2">
+                  <div class="mr-slot-split-labels" aria-hidden="true">
+                    <span style="--fill: 0.094">s1 · 6</span>
+                    <span style="--fill: 0.469">s2 · 30</span>
+                  </div>
+                  <div class="mr-chunk-slot mr-slot-has-splits">
+                    <div class="mr-slot-split-bars">
+                      <span class="mr-chunk-block mr-svc-split is-span-focus" style="--fill: 0.094"></span>
+                      <span class="mr-chunk-block mr-svc-split" style="--fill: 0.469"></span>
+                    </div>
+                  </div>
+                  <span class="mr-span-slot-caption">C2</span>
+                </div>
+
+                <div class="mr-span-down" aria-hidden="true">
+                  <span class="mr-span-down-shaft"></span>
+                  <span class="mr-span-down-label">lives on</span>
+                  <span class="mr-span-down-head">↓</span>
+                </div>
+                <div class="mr-span-board-gap" aria-hidden="true"></div>
+                <div class="mr-span-down" aria-hidden="true">
+                  <span class="mr-span-down-shaft"></span>
+                  <span class="mr-span-down-label">lives on</span>
+                  <span class="mr-span-down-head">↓</span>
+                </div>
+
+                <div class="mr-span-node" id="mr-span-local">
+                  <span class="gfs-node gfs-chunkserver mr-chunk-place-cs">Chunkserver A</span>
+                  <div class="mr-slot-stack mr-span-slot-stack" id="mr-span-chunk-a">
+                    <div class="mr-slot-split-labels" aria-hidden="true">
+                      <span style="--fill: 0.547">s0 · 35</span>
+                      <span style="--fill: 0.453">s1 · 29</span>
+                    </div>
+                    <div class="mr-chunk-slot mr-slot-has-splits">
+                      <div class="mr-slot-split-bars">
+                        <span class="mr-chunk-block mr-svc-split is-dim-split" style="--fill: 0.547"></span>
+                        <span class="mr-chunk-block mr-svc-split is-span-focus" id="mr-span-local-piece" style="--fill: 0.453"></span>
+                      </div>
+                    </div>
+                    <span class="mr-span-slot-caption">entire chunk C1 · 64 MB capacity</span>
+                  </div>
+
+                  <div class="mr-span-task" id="mr-span-task">
+                    <span class="mr-span-task-label">Assigned task · split 1 · 35 MB</span>
+                    <div class="mr-span-task-bar" style="--task: 0.547">
+                      <span class="mr-span-task-fill">
+                        <span class="mr-span-task-local" style="--local: 0.829">29 MB on C1</span>
+                        <span class="mr-span-remote-slot">
+                          <span class="mr-span-task-need is-slot-pending" id="mr-span-remote-landed">+6 MB</span>
+                        </span>
+                      </span>
+                    </div>
+                    <span class="mr-span-task-meta">Task is larger than the 29 MB of split 1 stored in this chunk.</span>
+                  </div>
+                </div>
+
+                <div class="mr-span-bridge">
+                  <span class="mr-span-split-tag">fetch split 1 tail</span>
+                  <span class="locality-arrow locality-arrow-back mr-span-arrow" id="mr-span-arrow"></span>
+                  <span class="mr-step-tag">network read</span>
+                </div>
+
+                <div class="mr-span-node" id="mr-span-remote">
+                  <span class="gfs-node gfs-chunkserver mr-chunk-place-cs">Chunkserver B</span>
+                  <div class="mr-slot-stack mr-span-slot-stack" id="mr-span-chunk-b">
+                    <div class="mr-slot-split-labels" aria-hidden="true">
+                      <span style="--fill: 0.094">s1 · 6</span>
+                      <span style="--fill: 0.469">s2 · 30</span>
+                    </div>
+                    <div class="mr-chunk-slot mr-slot-has-splits">
+                      <div class="mr-slot-split-bars">
+                        <span class="mr-chunk-block mr-svc-split is-span-focus" id="mr-span-remote-piece" style="--fill: 0.094"></span>
+                        <span class="mr-chunk-block mr-svc-split is-dim-split" style="--fill: 0.469"></span>
+                      </div>
+                    </div>
+                    <span class="mr-span-slot-caption">entire chunk C2 · 36 MB used of 64</span>
+                  </div>
+                  <p class="mr-span-remote-note">No split-1 task here, only the 6 MB tail A still needs.</p>
+                </div>
+              </div>
+            </div>
+
+            <p class="mr-assign-callout is-hidden" id="mr-span-callout" aria-live="polite">
+              6 MB of a 35 MB split crossed the network. Perfect alignment would avoid it, but that cost is almost always negligible.
+            </p>
+
+            <p class="framing">Locality is “most bytes already here,” not “zero network.” A straddling split pays for the remote tail, and that bandwidth hit is almost always negligible.</p>
+          </div>
+        </section>
+
+        <section>
+          <div class="concept-slide mr-exec-slide">
+            <div>
+              <p class="concept-heading">Small files multiply metadata</p>
+              <p class="naive-note">Same ~12 MB of data, six tiny files. The pain is mostly bookkeeping and tiny map tasks, not burning 64 MB of disk per file.</p>
+            </div>
+
+            <div class="mr-small-files" role="img" aria-label="Six small files each get their own chunk record and default map split. Disk stores about 2 MB each; the cost is metadata and six map tasks versus one larger file.">
+              <div class="mr-small-col">
+                <span class="col-label">Input · ~12 MB total</span>
+                <div class="mr-small-file-grid">
+                  <span class="mr-small-file mr-file-1">f1 · 2 MB</span>
+                  <span class="mr-small-file mr-file-2">f2 · 2 MB</span>
+                  <span class="mr-small-file mr-file-1">f3 · 2 MB</span>
+                  <span class="mr-small-file mr-file-2">f4 · 2 MB</span>
+                  <span class="mr-small-file mr-file-1">f5 · 2 MB</span>
+                  <span class="mr-small-file mr-file-2">f6 · 2 MB</span>
+                </div>
+              </div>
+
+              <div class="mr-small-col">
+                <span class="col-label">Chunks · container per file</span>
+                <div class="mr-small-chunk-list">
+                  <div class="mr-chunk-slot mr-small-chunk-slot">
+                    <span class="mr-chunk-block mr-split-f1 is-partial" style="--fill: 0.03">f1 · C1 · 2 MB</span>
+                  </div>
+                  <div class="mr-chunk-slot mr-small-chunk-slot">
+                    <span class="mr-chunk-block mr-split-f2 is-partial" style="--fill: 0.03">f2 · C1 · 2 MB</span>
+                  </div>
+                  <div class="mr-chunk-slot mr-small-chunk-slot">
+                    <span class="mr-chunk-block mr-split-f1 is-partial" style="--fill: 0.03">f3 · C1 · 2 MB</span>
+                  </div>
+                  <div class="mr-chunk-slot mr-small-chunk-slot">
+                    <span class="mr-chunk-block mr-split-f2 is-partial" style="--fill: 0.03">f4 · C1 · 2 MB</span>
+                  </div>
+                  <div class="mr-chunk-slot mr-small-chunk-slot">
+                    <span class="mr-chunk-block mr-split-f1 is-partial" style="--fill: 0.03">f5 · C1 · 2 MB</span>
+                  </div>
+                  <div class="mr-chunk-slot mr-small-chunk-slot">
+                    <span class="mr-chunk-block mr-split-f2 is-partial" style="--fill: 0.03">f6 · C1 · 2 MB</span>
+                  </div>
+                </div>
+                <p class="mr-small-note">64 MB is capacity, not disk fill, but each file still gets its own chunk record</p>
+              </div>
+
+              <div class="mr-small-col">
+                <span class="col-label">Default splits · one per file</span>
+                <div class="mr-small-split-list">
+                  <span class="mr-chunk-block mr-svc-split mr-small-split">split · f1</span>
+                  <span class="mr-chunk-block mr-svc-split mr-small-split">split · f2</span>
+                  <span class="mr-chunk-block mr-svc-split mr-small-split">split · f3</span>
+                  <span class="mr-chunk-block mr-svc-split mr-small-split">split · f4</span>
+                  <span class="mr-chunk-block mr-svc-split mr-small-split">split · f5</span>
+                  <span class="mr-chunk-block mr-svc-split mr-small-split">split · f6</span>
+                </div>
+                <p class="mr-small-note">6 tiny map tasks for the same ~12 MB</p>
+              </div>
+
+              <div class="mr-small-meta" aria-label="Master metadata and map tasks grow with file count">
+                <span class="mr-small-meta-title">Where it hurts</span>
+                <div class="mr-small-meta-rows">
+                  <div class="mr-small-meta-row">
+                    <span>file records</span>
+                    <strong>6</strong>
+                  </div>
+                  <div class="mr-small-meta-row">
+                    <span>chunk records</span>
+                    <strong>6</strong>
+                  </div>
+                  <div class="mr-small-meta-row">
+                    <span>map tasks</span>
+                    <strong>6</strong>
+                  </div>
+                </div>
+                <p class="mr-small-meta-vs">Disk ≈ 12 MB either way. One 12 MB file → ~1 file · ~1 chunk · ~1 split.</p>
+              </div>
+            </div>
+
+            <p class="framing">Chunks are placement containers for one file’s bytes; disk holds about what you wrote. The small-file problem is many namespace/chunk records plus many tiny map tasks.</p>
+          </div>
+        </section>
+
+        <section>
+          <div class="concept-slide mr-exec-slide">
+            <div>
+              <p class="concept-heading">Ways to tame small files</p>
+              <p class="naive-note">Fix MapReduce only, or change how bytes are stored.</p>
+            </div>
+
+            <div class="mr-small-fixes" role="img" aria-label="Two fixes: combine many files into one map split, or archive many files into one DFS file.">
+              <div class="mr-small-fix">
+                <span class="mr-small-fix-num">1</span>
+                <p class="mr-small-fix-title">Combine at read time</p>
+                <p class="mr-small-fix-lead">Keep many DFS files; give one map task several of them.</p>
+                <div class="mr-small-fix-visual">
+                  <div class="mr-small-fix-files">
+                    <span class="mr-small-file mr-file-1">f1</span>
+                    <span class="mr-small-file mr-file-2">f2</span>
+                    <span class="mr-small-file mr-file-1">f3</span>
+                  </div>
+                  <span class="mr-file-chunk-arrow" aria-hidden="true">→</span>
+                  <span class="mr-chunk-block mr-svc-split mr-small-fix-split">one split · one map</span>
+                </div>
+                <p class="mr-small-fix-note">Hadoop: CombineFileInputFormat. Cuts map-task count; master still tracks every file.</p>
+              </div>
+
+              <div class="mr-small-fix">
+                <span class="mr-small-fix-num">2</span>
+                <p class="mr-small-fix-title">Archive into fewer DFS files</p>
+                <p class="mr-small-fix-lead">Pack many logical files into one (or a few) real DFS files.</p>
+                <div class="mr-small-fix-visual">
+                  <div class="mr-small-fix-files">
+                    <span class="mr-small-file mr-file-1">f1</span>
+                    <span class="mr-small-file mr-file-2">f2</span>
+                    <span class="mr-small-file mr-file-1">f3</span>
+                  </div>
+                  <span class="mr-file-chunk-arrow" aria-hidden="true">→</span>
+                  <div class="mr-small-fix-archive">
+                    <span class="mr-input-file mr-file-2">archive.seq</span>
+                    <div class="mr-chunk-slot mr-small-fix-chunk">
+                      <span class="mr-chunk-block mr-split-f2" style="width: 70%">C1 · packed</span>
+                    </div>
+                  </div>
+                </div>
+                <p class="mr-small-fix-note">HAR, SequenceFile, similar containers. Fewer file/chunk records; default splits follow the archive file.</p>
+              </div>
+            </div>
+
+            <p class="framing">#1 is combining at the split/processing layer. #2 combines at the storage layer.</p>
           </div>
         </section>
 
@@ -1782,47 +1782,102 @@ print(total)  # 55</code></pre>
           <div class="concept-slide mr-exec-slide">
             <div>
               <p class="concept-heading">Time complexity</p>
-              <p class="naive-note">Not one big-O for “the whole job.” Wall-clock time is the sum of phases, each parallelized across workers.</p>
+              <p class="naive-note">Work is usually ~linear in input size n. Wall-clock is phases in parallel, not a single tight proof of T(n).</p>
               <div class="mr-assign-controls">
                 <button type="button" class="mr-assign-btn" id="mr-time-btn">Walk phases</button>
                 <span class="mr-step-tag" id="mr-time-status">ready</span>
               </div>
             </div>
 
-            <div class="mr-complex-viz" id="mr-time-viz" role="img" aria-label="Map, shuffle, and reduce phases with parallel and serial costs.">
+            <div class="mr-complex-viz" id="mr-time-viz" role="img" aria-label="Map, shuffle, and reduce phases with parallel and serial costs. Runtime roughly linear in input size.">
               <div class="mr-time-formula" id="mr-time-formula">
                 <code>T ≈ T<sub>map</sub>/P + T<sub>shuffle</sub> + T<sub>reduce</sub>/P′</code>
               </div>
+              <p class="mr-time-sub">For our workloads, each term’s <em>work</em> is usually closer to Θ(n) than to something much steeper.</p>
               <div class="mr-time-phases">
                 <div class="mr-time-phase" data-time-phase="map">
                   <span class="mr-time-phase-name">Map</span>
                   <div class="mr-time-bar"><span style="--fill: 0.72"></span></div>
-                  <p class="mr-time-phase-lead">Work proportional to input size. Parallel across ~P workers doing map tasks. Locality cuts network in this phase.</p>
+                  <p class="mr-time-phase-lead">Work ~ Θ(n) in input size. Wall-clock ~ that work / P. Locality cuts network here.</p>
                 </div>
                 <div class="mr-time-phase" data-time-phase="shuffle">
                   <span class="mr-time-phase-name">Shuffle</span>
                   <div class="mr-time-bar is-net"><span style="--fill: 0.55"></span></div>
-                  <p class="mr-time-phase-lead">Move intermediate data to reduce tasks. Often network-bound. Can overlap fetching with late maps; reduce logic still waits for a full partition.</p>
+                  <p class="mr-time-phase-lead">Scales with <strong>intermediate</strong> bytes (often ~Θ(n) for word count). Network-bound; does not neatly become /P like CPU map work.</p>
                 </div>
                 <div class="mr-time-phase" data-time-phase="reduce">
                   <span class="mr-time-phase-name">Reduce</span>
                   <div class="mr-time-bar is-reduce"><span style="--fill: 0.48"></span></div>
-                  <p class="mr-time-phase-lead">Per partition: sort/group then reduce per key. Parallel across reduce tasks (≤ workers in flight). Local sort is often ~n log n in partition size.</p>
+                  <p class="mr-time-phase-lead">Sort is technically ~n<sub>part</sub> log n<sub>part</sub> per partition. For typical word-count-like loads the log factor is mild, so reduce still feels closer to ~Θ(n) overall work, then /P′.</p>
                 </div>
               </div>
               <div class="mr-time-caveats">
                 <div class="mr-paper-card">
-                  <p class="mr-paper-card-label">Ideal</p>
-                  <p class="mr-paper-card-body">More workers → shorter map/reduce compute if work divides evenly.</p>
+                  <p class="mr-paper-card-label">Rough linearity</p>
+                  <p class="mr-paper-card-body">Average picture for our workloads: more n → about proportionally more work. Not a formal proof that every MapReduce is Θ(n).</p>
                 </div>
                 <div class="mr-paper-card is-soft">
-                  <p class="mr-paper-card-label">Real limits</p>
-                  <p class="mr-paper-card-body">Shuffle volume, stragglers, and imbalance dominate the tail. Backup tasks attack that tail.</p>
+                  <p class="mr-paper-card-label">Not n / machines</p>
+                  <p class="mr-paper-card-body">Parallelism discounts map/reduce compute. Shuffle and stragglers keep wall-clock from scaling like a pure 1/P speedup.</p>
                 </div>
               </div>
             </div>
 
-            <p class="framing" id="mr-time-framing">Say the dominant costs out loud: input-sized map work, intermediate shuffle bytes, per-partition sort + reduce. Parallelism helps the first and last; the network and the slowest task set the floor.</p>
+            <p class="framing" id="mr-time-framing">Θ(n) here means “usually about linear for this class of jobs,” with reduce’s sort as an n log n detail that rarely dominates the story we tell.</p>
+          </div>
+        </section>
+
+        <section id="mr-bench-scale-slide">
+          <div class="concept-slide mr-exec-slide mr-bench-slide">
+            <div>
+              <p class="concept-heading">Empirics · runtime vs n</p>
+              <p class="naive-note">MIT 6.5840 word-count on one machine: scale the Gutenberg corpus and compare sequential vs distributed.</p>
+              <div class="mr-bench-meta" id="mr-bench-meta" aria-label="Benchmark run metadata"></div>
+            </div>
+
+            <div class="mr-bench-panel mr-bench-panel-solo">
+              <p class="mr-bench-panel-title">Runtime vs input size</p>
+              <p class="mr-bench-panel-lead">Best wall-clock at each scale. Both climb roughly linearly; on this light map, sequential stays faster.</p>
+              <div class="mr-bench-canvas-wrap is-tall">
+                <canvas id="mr-bench-scale-chart" aria-label="Line chart of sequential versus distributed best runtime across input sizes"></canvas>
+              </div>
+            </div>
+
+            <p class="framing">Takeaway for the model: more n → more time, about proportionally. Takeaway for the lab: on one box with a cheap map, distributed need not beat sequential.</p>
+          </div>
+        </section>
+
+        <section id="mr-bench-workers-slide">
+          <div class="concept-slide mr-exec-slide mr-bench-slide">
+            <div>
+              <p class="concept-heading">Empirics · workers, throughput, table</p>
+              <p class="naive-note">Live demo report: plain <code>wc</code> (no win) vs CPU-heavier <code>wc_cpu</code> (distributed wins). From <code>bench-out/demo-latest/report.html</code>.</p>
+              <div class="mr-bench-meta" id="mr-demo-meta" aria-label="Demo report metadata"></div>
+            </div>
+
+            <div class="mr-bench-grid mr-bench-grid-workers">
+              <div class="mr-bench-panel">
+                <p class="mr-bench-panel-title">Wall-clock by case</p>
+                <p class="mr-bench-panel-lead">Sequential vs distributed for tiny (<code>wc</code>) and win (<code>wc_cpu</code>).</p>
+                <div class="mr-bench-canvas-wrap is-short">
+                  <canvas id="mr-demo-time-chart" aria-label="Bar chart of sequential versus distributed wall-clock for tiny and win demos"></canvas>
+                </div>
+              </div>
+              <div class="mr-bench-panel">
+                <p class="mr-bench-panel-title">Throughput</p>
+                <p class="mr-bench-panel-lead">Input MB / seconds. Plain <code>wc</code> favors sequential; heavy map flips it.</p>
+                <div class="mr-bench-canvas-wrap is-short">
+                  <canvas id="mr-demo-tp-chart" aria-label="Bar chart of sequential versus distributed throughput for tiny and win demos"></canvas>
+                </div>
+              </div>
+              <div class="mr-bench-panel mr-bench-panel-span">
+                <p class="mr-bench-panel-title">Results table</p>
+                <p class="mr-bench-panel-lead">Green marks the faster side for that case. <code>wc_cpu</code> is a talk plugin, not lab handout code.</p>
+                <div class="mr-bench-heat" id="mr-demo-table"></div>
+              </div>
+            </div>
+
+            <p class="framing">Overhead dominates a cheap map; useful CPU work makes workers worth it. Regenerate: <code>bash demo-seq-vs-dist.sh</code>.</p>
           </div>
         </section>
 
@@ -2021,6 +2076,229 @@ print(total)  # 55</code></pre>
           </div>
         </section>
 
+        <section id="mr-impl-agenda-slide">
+          <div class="concept-slide mr-exec-slide">
+            <div>
+              <p class="concept-heading">Go implementation walk</p>
+              <p class="naive-note">MIT 6.5840 Lab 1. Paths are under <code>mit-6.5840-mapreduce/src/</code>.</p>
+            </div>
+            <div class="mr-impl-agenda" role="list">
+              <div class="mr-impl-agenda-row" role="listitem">
+                <span class="mr-impl-time">1</span>
+                <span class="mr-impl-title">wc Map / Reduce</span>
+                <span class="mr-impl-path">mrapps/wc.go</span>
+              </div>
+              <div class="mr-impl-agenda-row" role="listitem">
+                <span class="mr-impl-time">2</span>
+                <span class="mr-impl-title">Sequential baseline</span>
+                <span class="mr-impl-path">main/mrsequential.go</span>
+              </div>
+              <div class="mr-impl-agenda-row" role="listitem">
+                <span class="mr-impl-time">3</span>
+                <span class="mr-impl-title">Processes · ihash · RPC</span>
+                <span class="mr-impl-path">main/mr*.go · mr/worker.go · mr/rpc.go</span>
+              </div>
+              <div class="mr-impl-agenda-row" role="listitem">
+                <span class="mr-impl-time">4</span>
+                <span class="mr-impl-title">Coordinator design</span>
+                <span class="mr-impl-path">mr/coordinator.go</span>
+              </div>
+              <div class="mr-impl-agenda-row" role="listitem">
+                <span class="mr-impl-time">5</span>
+                <span class="mr-impl-title">Worker loop</span>
+                <span class="mr-impl-path">mr/worker.go</span>
+              </div>
+              <div class="mr-impl-agenda-row" role="listitem">
+                <span class="mr-impl-time">6</span>
+                <span class="mr-impl-title">Demo</span>
+                <span class="mr-impl-path">main/ · bench-out/</span>
+              </div>
+            </div>
+            <p class="framing">Same model as the talk: you write map/reduce; coordinator + workers do schedule, shuffle files, and re-exec.</p>
+          </div>
+        </section>
+
+        <section id="mr-impl-wc-slide">
+          <div class="concept-slide mr-exec-slide">
+            <div>
+              <p class="concept-heading">1 · wc Map / Reduce</p>
+              <p class="naive-note"><span class="mr-impl-path">src/mrapps/wc.go</span> · the only application logic</p>
+            </div>
+            <div class="mr-impl-split">
+              <div class="mr-impl-card">
+                <p class="mr-impl-card-label">Map</p>
+                <pre class="mr-impl-code"><code>// each word → {word, "1"}
+for _, w := words {
+  kva = append(kva, mr.KeyValue{w, "1"})
+}</code></pre>
+                <p class="mr-impl-lead">Called once per input file. Ignore filename; emit intermediate pairs.</p>
+              </div>
+              <div class="mr-impl-card">
+                <p class="mr-impl-card-label">Reduce</p>
+                <pre class="mr-impl-code"><code>// count = length of value list
+func Reduce(key string, values []string) string {
+  return strconv.Itoa(len(values))
+}</code></pre>
+                <p class="mr-impl-lead">Called once per distinct key with <strong>all</strong> values. Framework must gather them first.</p>
+              </div>
+            </div>
+            <p class="framing">Open <code>Map</code> then <code>Reduce</code>. Tie to “what you write”: scheduling and shuffle are not in this file.</p>
+          </div>
+        </section>
+
+        <section id="mr-impl-seq-slide">
+          <div class="concept-slide mr-exec-slide">
+            <div>
+              <p class="concept-heading">2 · Sequential baseline</p>
+              <p class="naive-note"><span class="mr-impl-path">src/main/mrsequential.go</span> · correctness oracle in one process</p>
+            </div>
+            <div class="mr-impl-steps">
+              <div class="mr-impl-step">
+                <span class="mr-impl-num">1</span>
+                <p>Load plugin <code>wc.so</code> → <code>mapf</code>, <code>reducef</code></p>
+              </div>
+              <div class="mr-impl-step">
+                <span class="mr-impl-num">2</span>
+                <p>For each file: read → <code>mapf</code> → append into one <code>intermediate[]</code></p>
+              </div>
+              <div class="mr-impl-step">
+                <span class="mr-impl-num">3</span>
+                <p><code>sort.Sort(ByKey)</code> then walk equal-key runs → <code>reducef</code></p>
+              </div>
+              <div class="mr-impl-step">
+                <span class="mr-impl-num">4</span>
+                <p>Write single <code>mr-out-0</code> (distributed will write <code>mr-out-0..R-1</code>)</p>
+              </div>
+            </div>
+            <p class="framing">Comment in-file: real MR uses M×R buckets, not one array. Barrier is trivial here because maps finish before reduce starts.</p>
+          </div>
+        </section>
+
+        <section id="mr-impl-proc-slide">
+          <div class="concept-slide mr-exec-slide">
+            <div>
+              <p class="concept-heading">3 · Processes · ihash · RPC</p>
+              <p class="naive-note">How pieces talk</p>
+            </div>
+            <div class="mr-impl-three">
+              <div class="mr-impl-card">
+                <p class="mr-impl-card-label">Processes</p>
+                <p class="mr-impl-path">main/mrcoordinator.go</p>
+                <p class="mr-impl-path">main/mrworker.go</p>
+                <p class="mr-impl-lead"><code>MakeCoordinator(files, 10)</code> → <strong>R = 10</strong>. Many <code>mrworker</code> processes load <code>wc.so</code> and call <code>mr.Worker</code>.</p>
+              </div>
+              <div class="mr-impl-card">
+                <p class="mr-impl-card-label">ihash</p>
+                <p class="mr-impl-path">mr/worker.go</p>
+                <pre class="mr-impl-code"><code>ihash(key) % nReduce
+// → reduce task id</code></pre>
+                <p class="mr-impl-lead">Same key → same partition. Correctness claim 1.</p>
+              </div>
+              <div class="mr-impl-card">
+                <p class="mr-impl-card-label">RPC</p>
+                <p class="mr-impl-path">mr/rpc.go</p>
+                <p class="mr-impl-lead"><code>AskMapTask</code> · <code>AskReduceTask</code> · <code>CommitTask</code>. Workers dial a Unix socket via <code>call()</code>.</p>
+              </div>
+            </div>
+            <p class="framing">Paper master/workers → lab coordinator + N workers. No shared memory; files + RPC only.</p>
+          </div>
+        </section>
+
+        <section id="mr-impl-coord-slide">
+          <div class="concept-slide mr-exec-slide">
+            <div>
+              <p class="concept-heading">4 · Coordinator design</p>
+              <p class="naive-note"><span class="mr-impl-path">mr/coordinator.go</span> · O(M+R) scheduling + timeouts</p>
+            </div>
+            <div class="mr-impl-steps">
+              <div class="mr-impl-step">
+                <span class="mr-impl-num">M</span>
+                <p><code>AskMapTask</code>: hand out input files; track <code>mapJobDoneCounter</code> + timers</p>
+              </div>
+              <div class="mr-impl-step">
+                <span class="mr-impl-num">⏱</span>
+                <p><code>checkTimeOutTask</code>: if no commit for ~10s, reassign (worker failure / straggler)</p>
+              </div>
+              <div class="mr-impl-step">
+                <span class="mr-impl-num">▮</span>
+                <p>Barrier: no reduce until all maps done (<code>checkTaskDone(false)</code>)</p>
+              </div>
+              <div class="mr-impl-step">
+                <span class="mr-impl-num">R</span>
+                <p><code>AskReduceTask</code>: hand out partition ids 0..NReduce-1; <code>CommitTask</code> marks done</p>
+              </div>
+              <div class="mr-impl-step">
+                <span class="mr-impl-num">✓</span>
+                <p><code>Done()</code>: true when every reduce task finished → coordinator process exits</p>
+              </div>
+            </div>
+            <p class="framing">Mutex around shared state. Point at struct fields, then <code>AskMapTask</code> / timeout / reduce phase / <code>Done</code>.</p>
+          </div>
+        </section>
+
+        <section id="mr-impl-worker-slide">
+          <div class="concept-slide mr-exec-slide">
+            <div>
+              <p class="concept-heading">5 · Worker loop</p>
+              <p class="naive-note"><span class="mr-impl-path">mr/worker.go</span> · <code>Worker</code>, <code>mapProcess</code>, <code>reduceProcess</code></p>
+            </div>
+            <div class="mr-impl-split">
+              <div class="mr-impl-card">
+                <p class="mr-impl-card-label">mapProcess</p>
+                <ol class="mr-impl-ol">
+                  <li>Read input file</li>
+                  <li>Call <code>mapf</code></li>
+                  <li><code>ihash % R</code> into R buckets</li>
+                  <li>Write <code>mr-X-Y.json</code> (Y = 0..R-1; may be empty)</li>
+                  <li>RPC <code>CommitTask</code></li>
+                </ol>
+              </div>
+              <div class="mr-impl-card">
+                <p class="mr-impl-card-label">reduceProcess</p>
+                <ol class="mr-impl-ol">
+                  <li>Read all <code>mr-*-r.json</code></li>
+                  <li>Sort / group by key</li>
+                  <li>Call <code>reducef</code> per key</li>
+                  <li>Write <code>mr-out-r</code></li>
+                  <li>RPC <code>CommitTask</code></li>
+                </ol>
+              </div>
+            </div>
+            <p class="framing"><code>Worker()</code> loops: ask map until maps exhausted → ask reduce until done. Empty intermediates still exist (M×R table story).</p>
+          </div>
+        </section>
+
+        <section id="mr-impl-demo-slide">
+          <div class="concept-slide mr-exec-slide">
+            <div>
+              <p class="concept-heading">6 · Demo</p>
+              <p class="naive-note"><span class="mr-impl-path">src/main/</span> · live or recorded</p>
+            </div>
+            <div class="mr-impl-demo">
+              <div class="mr-impl-card">
+                <p class="mr-impl-card-label">Always works</p>
+                <pre class="mr-impl-code"><code>cd src/main
+go build -buildmode=plugin ../mrapps/wc.go
+./mrsequential wc.so pg-*.txt
+head mr-out-0</code></pre>
+              </div>
+              <div class="mr-impl-card">
+                <p class="mr-impl-card-label">Distributed</p>
+                <pre class="mr-impl-code"><code># terminal 1
+./mrcoordinator pg-*.txt
+# terminals 2..k
+./mrworker wc.so</code></pre>
+              </div>
+              <div class="mr-impl-card">
+                <p class="mr-impl-card-label">Scale graphs</p>
+                <pre class="mr-impl-code"><code>bash bench-mr-scale.sh
+# open bench-out/scale-*/report.html</code></pre>
+              </div>
+            </div>
+            <p class="framing">Show sequential counts, then workers producing <code>mr-out-*</code>, then the scale report for “roughly linear in n” / more workers.</p>
+          </div>
+        </section>
+
         <section>
           <div class="concept-slide">
             <p class="concept-heading">What you write vs. what the framework does</p>
@@ -2030,7 +2308,7 @@ print(total)  # 55</code></pre>
                 <p class="col-label">You write</p>
                 <div class="chip chip-large">map(f, data)</div>
                 <div class="chip chip-large">reduce(g, results)</div>
-                <p class="col-note">Defined over key-value pairs. More on that later.</p>
+                <p class="col-note">In the lab: <code>mrapps/wc.go</code>.</p>
               </div>
 
               <div class="split-col">
@@ -2050,6 +2328,7 @@ print(total)  # 55</code></pre>
       </div>
     <script src="https://cdn.jsdelivr.net/npm/reveal.js@5/dist/reveal.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/reveal.js@5/plugin/highlight/highlight.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
     <script>
       Reveal.initialize({ plugins: [RevealHighlight], hash: true, controls: false, progress: true, slideNumber: "c/t", center: false, disableLayout: true, transition: "fade", backgroundTransition: "fade", keyboard: true });
     </script>
@@ -2064,5 +2343,6 @@ print(total)  # 55</code></pre>
     <script src="mr-span-fetch.js"></script>
     <script src="mr-shuffle.js"></script>
     <script src="mr-paper.js"></script>
+    <script src="mr-bench.js"></script>
   </body>
 </html>

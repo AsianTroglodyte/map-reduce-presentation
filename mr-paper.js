@@ -684,32 +684,32 @@
     const steps = [
       {
         phase: "map",
-        status: "map · parallel compute",
+        status: "map · ~Θ(n) / P",
         frame:
-          "Map work scales with input size. With P workers, wall-clock is roughly that work over P, helped by locality.",
+          "Map work is about linear in input size n. With P workers, wall-clock is roughly that work over P.",
       },
       {
         phase: "shuffle",
-        status: "shuffle · move bytes",
+        status: "shuffle · ~ intermediate",
         frame:
-          "Shuffle moves intermediate data to reduce tasks. This phase is often network-bound and limits perfect speedup.",
+          "Shuffle scales with intermediate bytes. For word count that is often ~Θ(n). Network-bound, so it does not neatly divide by P.",
       },
       {
         phase: "reduce",
-        status: "reduce · sort then combine",
+        status: "reduce · sort is n log n",
         frame:
-          "Each reduce task sorts its partition then runs reduce per key. Parallel across tasks; local sort is often n log n in partition size.",
+          "Sort is technically ~n_part log n_part. For typical workloads that log factor is mild, so reduce still feels closer to ~Θ(n) total work, then /P′.",
       },
       {
         phase: null,
-        status: "tail + stragglers",
+        status: "roughly linear in n",
         frame:
-          "Ideal: T ≈ Tmap/P + Tshuffle + Treduce/P′. Real jobs pay for imbalance and stragglers; backup tasks cut that tail.",
+          "Θ(n) is an average picture for our workloads, not a formal proof. Wall-clock is still not simply n/machines because of shuffle and stragglers.",
       },
     ];
 
     const defaultFrame =
-      "Say the dominant costs out loud: input-sized map work, intermediate shuffle bytes, per-partition sort + reduce. Parallelism helps the first and last; the network and the slowest task set the floor.";
+      "Θ(n) here means “usually about linear for this class of jobs,” with reduce’s sort as an n log n detail that rarely dominates the story we tell.";
 
     let bag = [];
     let token = 0;
@@ -805,5 +805,98 @@
       step.addEventListener("click", () => select(step.dataset.correct));
     });
     select(0);
+  })();
+
+  // --- Paper figure click-to-zoom ---
+  (() => {
+    const figures = [...document.querySelectorAll(".mr-paper-fig img")];
+    if (figures.length === 0) {
+      return;
+    }
+
+    const overlay = document.createElement("div");
+    overlay.className = "mr-fig-lightbox";
+    overlay.setAttribute("role", "dialog");
+    overlay.setAttribute("aria-modal", "true");
+    overlay.setAttribute("aria-hidden", "true");
+    overlay.innerHTML = `
+      <div class="mr-fig-lightbox-inner">
+        <button type="button" class="mr-fig-lightbox-close" aria-label="Close zoomed figure">×</button>
+        <img alt="" />
+        <p class="mr-fig-lightbox-caption"></p>
+      </div>
+      <p class="mr-fig-lightbox-hint">Click outside · Esc to close</p>
+    `;
+    document.body.appendChild(overlay);
+
+    const zoomImg = overlay.querySelector("img");
+    const captionEl = overlay.querySelector(".mr-fig-lightbox-caption");
+    const closeBtn = overlay.querySelector(".mr-fig-lightbox-close");
+    const inner = overlay.querySelector(".mr-fig-lightbox-inner");
+    let lastFocus = null;
+
+    function open(img) {
+      lastFocus = document.activeElement;
+      zoomImg.src = img.currentSrc || img.src;
+      zoomImg.alt = img.alt || "";
+      const fig = img.closest("figure");
+      const cap = fig ? fig.querySelector("figcaption") : null;
+      captionEl.textContent = cap ? cap.textContent.trim() : "";
+      overlay.classList.add("is-open");
+      overlay.setAttribute("aria-hidden", "false");
+      document.documentElement.style.overflow = "hidden";
+      closeBtn.focus();
+    }
+
+    function close() {
+      if (!overlay.classList.contains("is-open")) {
+        return;
+      }
+      overlay.classList.remove("is-open");
+      overlay.setAttribute("aria-hidden", "true");
+      zoomImg.removeAttribute("src");
+      document.documentElement.style.overflow = "";
+      if (lastFocus && typeof lastFocus.focus === "function") {
+        lastFocus.focus();
+      }
+    }
+
+    figures.forEach((img) => {
+      img.setAttribute("tabindex", "0");
+      img.setAttribute("role", "button");
+      img.setAttribute("aria-label", `${img.alt || "Paper figure"}. Click to enlarge.`);
+      img.title = "Click to enlarge";
+      img.addEventListener("click", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        open(img);
+      });
+      img.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          event.stopPropagation();
+          open(img);
+        }
+      });
+    });
+
+    closeBtn.addEventListener("click", (event) => {
+      event.stopPropagation();
+      close();
+    });
+    overlay.addEventListener("click", close);
+    inner.addEventListener("click", (event) => event.stopPropagation());
+
+    document.addEventListener(
+      "keydown",
+      (event) => {
+        if (event.key === "Escape" && overlay.classList.contains("is-open")) {
+          event.preventDefault();
+          event.stopPropagation();
+          close();
+        }
+      },
+      true
+    );
   })();
 })();
