@@ -1478,6 +1478,213 @@ print(total)  # 55</code></pre>
           </div>
         </section>
 
+        <section id="mr-locality-slide">
+          <div class="concept-slide mr-exec-slide">
+            <div>
+              <p class="concept-heading">Locality preference</p>
+              <p class="naive-note">GFS stores ~3 replicas. Master schedules maps using that location info.</p>
+              <div class="mr-assign-controls">
+                <button type="button" class="mr-assign-btn" id="mr-locality-btn">Show preference</button>
+                <span class="mr-step-tag" id="mr-locality-status">ready</span>
+              </div>
+            </div>
+
+            <div class="mr-loc-viz" id="mr-loc-viz" role="img" aria-label="Two racks of workers. A chunk replica lives on one machine. Preference: same machine, then same rack, then elsewhere.">
+              <div class="mr-loc-rack" data-rack="A">
+                <p class="mr-loc-rack-label">Rack A · same switch</p>
+                <div class="mr-loc-hosts">
+                  <div class="mr-loc-host is-data" data-host="a0">
+                    <span class="mr-oval mr-worker">A0</span>
+                    <span class="mr-loc-chip mr-loc-data">chunk replica</span>
+                    <span class="mr-loc-chip mr-loc-map is-hidden">map here</span>
+                    <span class="mr-loc-cost">0 net</span>
+                  </div>
+                  <div class="mr-loc-host" data-host="a1">
+                    <span class="mr-oval mr-worker">A1</span>
+                    <span class="mr-loc-chip mr-loc-map is-hidden">map here</span>
+                    <span class="mr-loc-cost">same rack</span>
+                  </div>
+                </div>
+              </div>
+              <div class="mr-loc-core" aria-hidden="true">
+                <span class="mr-loc-core-line"></span>
+                <span class="mr-loc-core-tag">cross-rack fabric</span>
+                <span class="mr-loc-core-line"></span>
+              </div>
+              <div class="mr-loc-rack" data-rack="B">
+                <p class="mr-loc-rack-label">Rack B · elsewhere</p>
+                <div class="mr-loc-hosts">
+                  <div class="mr-loc-host" data-host="b0">
+                    <span class="mr-oval mr-worker">B0</span>
+                    <span class="mr-loc-chip mr-loc-map is-hidden">map here</span>
+                    <span class="mr-loc-cost">expensive</span>
+                  </div>
+                  <div class="mr-loc-host" data-host="b1">
+                    <span class="mr-oval mr-worker">B1</span>
+                    <span class="mr-loc-chip mr-loc-map is-hidden">map here</span>
+                    <span class="mr-loc-cost">expensive</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <p class="framing" id="mr-locality-framing">1) Same machine as a replica. 2) Nearby (same rack / switch). 3) Elsewhere. Large jobs often read most input with no network.</p>
+          </div>
+        </section>
+
+        <section id="mr-worker-fail-slide">
+          <div class="concept-slide mr-exec-slide">
+            <div>
+              <p class="concept-heading">Worker failure</p>
+              <p class="naive-note">Master pings workers. No reply → worker is dead; its tasks go idle again.</p>
+              <div class="mr-assign-controls">
+                <button type="button" class="mr-assign-btn" id="mr-worker-fail-btn">Fail a worker</button>
+                <span class="mr-step-tag" id="mr-worker-fail-status">ready</span>
+              </div>
+            </div>
+
+            <div class="mr-fail-viz" id="mr-fail-viz" role="img" aria-label="Master pings workers. One worker fails; its map task is reassigned. Completed maps must re-run because output was local; completed reduces can stay.">
+              <div class="mr-oval mr-master" id="mr-fail-master">Master</div>
+              <div class="mr-fail-ping-row" aria-hidden="true">
+                <span class="mr-fail-ping" data-ping="0"></span>
+                <span class="mr-fail-ping" data-ping="1"></span>
+                <span class="mr-fail-ping" data-ping="2"></span>
+              </div>
+              <div class="mr-fail-workers">
+                <div class="mr-fail-worker is-running" data-fail-worker="0">
+                  <span class="mr-oval mr-worker">W0</span>
+                  <span class="mr-fail-task mr-split-f1">map · split 0</span>
+                  <span class="mr-fail-note">local output</span>
+                </div>
+                <div class="mr-fail-worker is-idle" data-fail-worker="1">
+                  <span class="mr-oval mr-worker">W1</span>
+                  <span class="mr-fail-task is-empty">idle</span>
+                  <span class="mr-fail-note">standby</span>
+                </div>
+                <div class="mr-fail-worker is-done" data-fail-worker="2">
+                  <span class="mr-oval mr-worker">W2</span>
+                  <span class="mr-fail-task mr-split-f2">reduce · R0</span>
+                  <span class="mr-fail-note">in GFS</span>
+                </div>
+              </div>
+            </div>
+
+            <p class="framing" id="mr-worker-fail-framing">In-progress work resets to idle. Completed <strong>maps</strong> re-execute (output was on the dead disk). Completed <strong>reduces</strong> usually stay (output already in GFS).</p>
+          </div>
+        </section>
+
+        <section id="mr-master-fail-slide">
+          <div class="concept-slide mr-exec-slide">
+            <div>
+              <p class="concept-heading">Master failure</p>
+              <p class="naive-note">One master owns the queue and assignments. Paper: failure is unlikely.</p>
+              <div class="mr-assign-controls">
+                <button type="button" class="mr-assign-btn" id="mr-master-fail-btn">Kill master</button>
+                <span class="mr-step-tag" id="mr-master-fail-status">ready</span>
+              </div>
+            </div>
+
+            <div class="mr-master-fail-viz" id="mr-master-fail-viz" role="img" aria-label="Master checkpoints state, then dies. Paper implementation aborts the job; clients can retry. Checkpoint restart is possible in principle.">
+              <div class="mr-master-fail-col">
+                <div class="mr-oval mr-master" id="mr-master-fail-node">Master</div>
+                <div class="mr-master-fail-state" id="mr-master-fail-state">
+                  <span>task table</span>
+                  <span>worker pings</span>
+                  <span>file locations</span>
+                </div>
+                <div class="mr-master-fail-ckpt" id="mr-master-fail-ckpt">checkpoint</div>
+              </div>
+              <span class="mr-paper-flow-arrow" aria-hidden="true">→</span>
+              <div class="mr-master-fail-outcome" id="mr-master-fail-outcome">
+                <div class="mr-paper-card">
+                  <p class="mr-paper-card-label">Paper’s shipped choice</p>
+                  <p class="mr-paper-card-body">Abort the MapReduce. Client can retry the whole job.</p>
+                </div>
+                <div class="mr-paper-card is-soft">
+                  <p class="mr-paper-card-label">Also described</p>
+                  <p class="mr-paper-card-body">Periodic checkpoints → start a new master from the last snapshot.</p>
+                </div>
+              </div>
+            </div>
+
+            <p class="framing">Workers are replaceable. Without the master (or a checkpoint), coordination is gone.</p>
+          </div>
+        </section>
+
+        <section id="mr-granularity-slide">
+          <div class="concept-slide mr-exec-slide">
+            <div>
+              <p class="concept-heading">Task granularity</p>
+              <p class="naive-note">Paper: M and R should be much larger than the number of workers.</p>
+              <div class="mr-assign-controls">
+                <div class="slider-row mr-gran-row">
+                  <label class="map-label" for="mr-gran-m">M map tasks</label>
+                  <input id="mr-gran-m" type="range" min="3" max="24" step="3" value="12" />
+                  <output id="mr-gran-m-out" for="mr-gran-m">12</output>
+                </div>
+                <span class="mr-step-tag" id="mr-gran-status">M ≫ workers</span>
+              </div>
+            </div>
+
+            <div class="mr-gran-viz" id="mr-gran-viz" role="img" aria-label="Three workers sharing many small map tasks. Moving the slider changes how many tasks each worker holds.">
+              <div class="mr-gran-workers" id="mr-gran-workers">
+                <div class="mr-gran-worker" data-gran-worker="0">
+                  <span class="mr-oval mr-worker">W0</span>
+                  <div class="mr-gran-slots" data-slots></div>
+                </div>
+                <div class="mr-gran-worker" data-gran-worker="1">
+                  <span class="mr-oval mr-worker">W1</span>
+                  <div class="mr-gran-slots" data-slots></div>
+                </div>
+                <div class="mr-gran-worker" data-gran-worker="2">
+                  <span class="mr-oval mr-worker">W2</span>
+                  <div class="mr-gran-slots" data-slots></div>
+                </div>
+              </div>
+              <p class="mr-gran-caption" id="mr-gran-caption">12 maps · 3 workers · ~4 tasks each. Failure spreads restarts. Load balances dynamically.</p>
+            </div>
+
+            <p class="framing">Practice in the paper: map inputs ~16-64 MB (fits locality), R a small multiple of workers. Example: M=200,000 · R=5,000 · ~2,000 workers.</p>
+          </div>
+        </section>
+
+        <section id="mr-backup-slide">
+          <div class="concept-slide mr-exec-slide">
+            <div>
+              <p class="concept-heading">Backup tasks</p>
+              <p class="naive-note">Near the end, a straggler can dominate runtime. Master launches a backup copy.</p>
+              <div class="mr-assign-controls">
+                <button type="button" class="mr-assign-btn" id="mr-backup-btn">Run backup</button>
+                <span class="mr-step-tag" id="mr-backup-status">ready</span>
+              </div>
+            </div>
+
+            <div class="mr-backup-viz" id="mr-backup-viz" role="img" aria-label="Most tasks finished. One straggler remains. A backup starts on another worker; first completion wins.">
+              <div class="mr-backup-phase">
+                <div class="mr-backup-task is-done">map 0</div>
+                <div class="mr-backup-task is-done">map 1</div>
+                <div class="mr-backup-task is-done">map 2</div>
+                <div class="mr-backup-task is-done">map 3</div>
+                <div class="mr-backup-task is-straggle" id="mr-backup-primary">map 4 · slow</div>
+              </div>
+              <div class="mr-backup-workers">
+                <div class="mr-backup-worker is-straggle" id="mr-backup-w-slow">
+                  <span class="mr-oval mr-worker">W-slow</span>
+                  <div class="mr-backup-bar"><span id="mr-backup-bar-slow"></span></div>
+                  <span class="mr-backup-tag">bad disk · 1 MB/s</span>
+                </div>
+                <div class="mr-backup-worker is-idle" id="mr-backup-w-fast">
+                  <span class="mr-oval mr-worker">W-fast</span>
+                  <div class="mr-backup-bar"><span id="mr-backup-bar-fast"></span></div>
+                  <span class="mr-backup-tag">backup copy</span>
+                </div>
+              </div>
+            </div>
+
+            <p class="framing" id="mr-backup-framing">Task completes when <strong>either</strong> primary or backup finishes. Paper: sort took 44% longer with backup tasks disabled.</p>
+          </div>
+        </section>
+
         <section>
           <div class="concept-slide">
             <p class="concept-heading">What you write vs. what the framework does</p>
@@ -1520,5 +1727,6 @@ print(total)  # 55</code></pre>
     <script src="mr-assign.js"></script>
     <script src="mr-span-fetch.js"></script>
     <script src="mr-shuffle.js"></script>
+    <script src="mr-paper.js"></script>
   </body>
 </html>
